@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>ComPhone לופ – ניהול מסך</title>
+<style>
+  :root{
+    --bg:#0b1220;--card:#121b2e;--card2:#18233a;--line:#24314d;--txt:#e8eefc;--mut:#8ea0c4;
+    --acc:#38bdf8;--acc2:#2563eb;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif}
+  body{padding:0 0 calc(40px + env(safe-area-inset-bottom))}
+  .wrap{max-width:640px;margin:0 auto;padding:16px}
+  header{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+  .logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--acc2),var(--acc));display:grid;place-items:center;flex:none}
+  .logo svg{width:22px;height:22px;fill:#fff;margin-right:-3px}
+  h1{font-size:20px;margin:0}
+  .sub{color:var(--mut);font-size:13px;margin-top:2px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-left:6px;vertical-align:middle}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 4px #22c55e22}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+  .now{display:flex;gap:12px;align-items:center}
+  .now img{width:96px;height:54px;object-fit:cover;border-radius:10px;background:#000;flex:none}
+  .now .t{font-size:12px;color:var(--mut)}
+  .now .n{font-size:16px;font-weight:700;word-break:break-word}
+  .row{display:flex;gap:10px}
+  .btn{flex:1;border:0;border-radius:14px;padding:14px 10px;font-size:15px;font-weight:700;color:#fff;background:var(--card2);border:1px solid var(--line);cursor:pointer;min-height:50px}
+  .btn.pri{background:linear-gradient(135deg,var(--acc2),var(--acc));border:0}
+  .btn:active{transform:scale(.98)}
+  .drop{border:2px dashed #3b4f78;border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:#0f182a}
+  .drop.hl{border-color:var(--acc);background:#0f2236}
+  .drop b{display:block;font-size:17px;margin:8px 0 4px}
+  .drop span{color:var(--mut);font-size:13px}
+  .drop svg{width:40px;height:40px;fill:var(--acc)}
+  .up{margin-top:12px;display:none}
+  .up .item{background:var(--card2);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+  .bar{height:8px;background:#0b1220;border-radius:9px;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .2s}
+  .item .meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:6px}
+  h2{font-size:16px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+  h2 small{color:var(--mut);font-weight:400;font-size:13px}
+  .vid{display:flex;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px}
+  .vid.off{opacity:.5}
+  .vid.playing{border-color:var(--acc);box-shadow:0 0 0 2px #38bdf833}
+  .vid img{width:104px;height:58px;object-fit:cover;border-radius:10px;background:#000;flex:none}
+  .vid .info{flex:1;min-width:0}
+  .vid .nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vid .mt{font-size:12px;color:var(--mut);margin-top:3px}
+  .vid .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .ic{width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:#0f182a;display:grid;place-items:center;cursor:pointer;color:var(--txt);font-size:17px;padding:0}
+  .ic:disabled{opacity:.3}
+  .ic.del{color:var(--bad)}
+  .ic.play{color:var(--acc)}
+  .badge{display:inline-block;background:var(--acc);color:#04121f;font-size:11px;font-weight:800;border-radius:8px;padding:2px 7px;margin-right:6px;vertical-align:middle}
+  .empty{color:var(--mut);text-align:center;padding:24px 8px;font-size:14px}
+  .set{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .set:last-child{border-bottom:0}
+  .set .l b{display:block;font-size:15px}
+  .set .l span{color:var(--mut);font-size:12px}
+  .sw{position:relative;width:54px;height:32px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw i{position:absolute;inset:0;background:#2a3858;border-radius:20px;transition:.2s;cursor:pointer}
+  .sw i:before{content:"";position:absolute;width:24px;height:24px;top:4px;right:4px;background:#fff;border-radius:50%;transition:.2s}
+  .sw input:checked+i{background:var(--ok)}
+  .sw input:checked+i:before{transform:translateX(-22px)}
+  .seg{display:flex;background:#0f182a;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .seg button{border:0;background:none;color:var(--mut);padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .seg button.on{background:var(--acc2);color:#fff}
+  .stor{font-size:12px;color:var(--mut);margin-top:10px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#1f2b45;border:1px solid var(--line);padding:12px 18px;border-radius:14px;font-size:14px;transition:.25s;z-index:9;max-width:90%}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .off-banner{display:none;background:#3b1d1d;border:1px solid #7f1d1d;color:#fecaca;border-radius:14px;padding:12px;font-size:14px;margin-bottom:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+    <div>
+      <h1>ComPhone לופ</h1>
+      <div class="sub"><span class="dot" id="dot"></span><span id="dev">מתחבר…</span></div>
+    </div>
+  </header>
+
+  <div class="off-banner" id="offline">אין חיבור למסך. ודא שהטלפון והמסך על אותה רשת Wi‑Fi.</div>
+
+  <div class="card">
+    <div class="now">
+      <img id="nowImg" alt="">
+      <div style="min-width:0">
+        <div class="t">מתנגן עכשיו</div>
+        <div class="n" id="nowName">—</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" onclick="api('/api/next')">⏭ הבא</button>
+      <button class="btn" onclick="api('/api/restart').then(()=>toast('הנגן מופעל מחדש'))">⟳ הפעל נגן מחדש</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <svg viewBox="0 0 24 24"><path d="M19 13v6H5v-6H3v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6zM11 6.83V16h2V6.83l3.59 3.58L18 9l-6-6-6 6 1.41 1.41z"/></svg>
+      <b>העלאת סרטונים</b>
+      <span>לחץ לבחירה מהגלריה · אפשר כמה קבצים יחד · מומלץ MP4</span>
+      <input type="file" id="file" accept="video/*" multiple hidden>
+    </label>
+    <div class="up" id="up"></div>
+  </div>
+
+  <div class="card">
+    <h2>רשימת הניגון <small id="count"></small></h2>
+    <div id="list"><div class="empty">טוען…</div></div>
+    <div class="stor" id="stor"></div>
+  </div>
+
+  <div class="card">
+    <h2>הגדרות</h2>
+    <div class="set">
+      <div class="l"><b>השתקה</b><span>ניגון ללא קול</span></div>
+      <label class="sw"><input type="checkbox" id="mute"><i></i></label>
+    </div>
+    <div class="set">
+      <div class="l"><b>החזרה אוטומטית למסך</b><span>אם מישהו יוצא מהנגן – הוא חוזר תוך 20 שניות</span></div>
+      <label class="sw"><input type="checkbox" id="wd"><i></i></label>
+    </div>
+    <div class="set">
+      <div class="l"><b>תצוגה</b><span>שמירה על יחס או מילוי כל המסך</span></div>
+      <div class="seg"><button data-fit="fit">מלא יחס</button><button data-fit="fill">מתיחה</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let S=null, busy=false, uploading=0;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+function sz(b){if(b>=1073741824)return(b/1073741824).toFixed(2)+' GB';if(b>=1048576)return(b/1048576).toFixed(1)+' MB';return Math.max(1,Math.round(b/1024))+' KB'}
+function dur(ms){if(!ms)return'';const s=Math.round(ms/1000),m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function th(n){return '/thumb?name='+encodeURIComponent(n)+'&v='+(S?S.videos.length:0)}
+
+async function api(path,body){
+  try{
+    const r=await fetch(path,{method:'POST',body:body||''});
+    if(!r.ok)throw new Error(await r.text());
+    S=await r.json();render();return S;
+  }catch(e){toast('שגיאה: '+e.message)}
+}
+async function load(){
+  if(busy)return;
+  try{
+    const r=await fetch('/api/status',{cache:'no-store'});
+    S=await r.json();$('#offline').style.display='none';render();
+  }catch(e){$('#offline').style.display='block';$('#dot').classList.remove('on')}
+}
+
+function render(){
+  if(!S)return;
+  $('#dot').classList.toggle('on',!!S.visible);
+  $('#dev').textContent=(S.visible?'מוצג על המסך':'הנגן לא על המסך')+' · '+S.device;
+  $('#nowName').textContent=S.playing||'—';
+  const ni=$('#nowImg'); if(S.playing){const u=th(S.playing); if(ni.dataset.u!==u){ni.src=u;ni.dataset.u=u}} else ni.removeAttribute('src');
+  $('#mute').checked=S.mute; $('#wd').checked=S.watchdog;
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.fit===S.fit));
+  const on=S.videos.filter(v=>v.on), tot=on.reduce((a,v)=>a+(v.dur||0),0);
+  $('#count').textContent=S.videos.length?`${on.length} פעילים · סבב ${dur(tot)}`:'';
+  const used=S.total-S.free;
+  $('#stor').textContent=`נפח פנוי במכשיר: ${sz(S.free)} מתוך ${sz(S.total)}`;
+  const L=$('#list');
+  if(!S.videos.length){L.innerHTML='<div class="empty">עוד אין סרטונים. העלה סרטון ראשון והוא יתחיל להתנגן מיד.</div>';return}
+  L.innerHTML=S.videos.map((v,i)=>`
+    <div class="vid ${v.on?'':'off'} ${S.playing===v.name?'playing':''}">
+      <img loading="lazy" src="${th(v.name)}" alt="">
+      <div class="info">
+        <div class="nm">${S.playing===v.name?'<span class="badge">מתנגן</span>':''}${esc(v.name)}</div>
+        <div class="mt">${dur(v.dur)}${v.dur?' · ':''}${sz(v.size)}${v.on?'':' · מושבת'}</div>
+        <div class="acts">
+          <button class="ic play" title="נגן עכשיו" onclick="act('play',${i})">▶</button>
+          <button class="ic" title="למעלה" ${i===0?'disabled':''} onclick="mv(${i},-1)">▲</button>
+          <button class="ic" title="למטה" ${i===S.videos.length-1?'disabled':''} onclick="mv(${i},1)">▼</button>
+          <button class="ic" title="${v.on?'השבת':'הפעל'}" onclick="act('toggle',${i})">${v.on?'⏸':'✓'}</button>
+          <button class="ic del" title="מחק" onclick="act('del',${i})">🗑</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function act(a,i){
+  const v=S.videos[i], q='?name='+encodeURIComponent(v.name);
+  if(a==='play')api('/api/play'+q).then(()=>toast('מנגן: '+v.name));
+  if(a==='toggle')api('/api/enable'+q+'&on='+(v.on?0:1));
+  if(a==='del'&&confirm('למחוק את "'+v.name+'"?'))api('/api/delete'+q).then(()=>toast('נמחק'));
+}
+function mv(i,d){
+  const o=S.videos.map(v=>v.name), j=i+d; if(j<0||j>=o.length)return;
+  [o[i],o[j]]=[o[j],o[i]]; api('/api/order',JSON.stringify(o));
+}
+
+$('#mute').onchange=e=>api('/api/settings?mute='+(e.target.checked?1:0));
+$('#wd').onchange=e=>api('/api/settings?watchdog='+(e.target.checked?1:0));
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>api('/api/settings?fit='+b.dataset.fit));
+
+// ---------- upload
+const drop=$('#drop'), inp=$('#file');
+inp.onchange=()=>{queue([...inp.files]);inp.value=''};
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('hl')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('hl')}));
+drop.addEventListener('drop',ev=>queue([...ev.dataTransfer.files].filter(f=>f.type.startsWith('video/')||/\.(mp4|mkv|webm|mov|avi|m4v|3gp|ts)$/i.test(f.name))));
+
+let Q=[], running=false;
+function queue(files){
+  if(!files.length)return;
+  const box=$('#up'); box.style.display='block';
+  files.forEach(f=>{
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</div><div class="bar"><i></i></div><div class="meta"><span class="st">ממתין…</span><span>${sz(f.size)}</span></div>`;
+    box.appendChild(el); Q.push({f,el});
+  });
+  if(!running)next();
+}
+function next(){
+  const j=Q.shift(); if(!j){running=false;busy=false;setTimeout(()=>{if(!Q.length){$('#up').innerHTML='';$('#up').style.display='none'}},4000);return}
+  running=true;busy=true;
+  const bar=j.el.querySelector('i'), st=j.el.querySelector('.st'), t0=Date.now();
+  const x=new XMLHttpRequest();
+  x.open('POST','/api/upload?name='+encodeURIComponent(j.f.name));
+  x.upload.onprogress=e=>{if(!e.lengthComputable)return;const p=e.loaded/e.total*100;bar.style.width=p+'%';
+    const sp=e.loaded/Math.max(1,(Date.now()-t0)/1000);st.textContent=Math.floor(p)+'% · '+sz(sp)+'/ש׳'};
+  x.onload=()=>{
+    if(x.status===200){bar.style.width='100%';st.textContent='✓ הועלה';st.style.color='var(--ok)';try{S=JSON.parse(x.responseText);busy=false;render();busy=true}catch(e){}}
+    else{st.textContent='נכשל: '+x.responseText;st.style.color='var(--bad)'}
+    next();
+  };
+  x.onerror=()=>{st.textContent='נכשל – החיבור נקטע';st.style.color='var(--bad)';next()};
+  x.send(j.f);
+}
+
+load(); setInterval(load,4000);
+</script>
+</body>
+</html>

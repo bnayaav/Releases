@@ -1,0 +1,318 @@
+package com.comphone.tvloop;
+
+import android.content.Context;
+import android.os.Build;
+import android.os.StatFs;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Tiny HTTP server: serves the control panel and its JSON API. */
+public final class WebServer {
+    private final Context ctx;
+    private final Store store;
+    private final ExecutorService pool = Executors.newFixedThreadPool(6);
+    private volatile ServerSocket ss;
+    private volatile boolean running;
+
+    public WebServer(Context c) {
+        ctx = c.getApplicationContext();
+        store = Store.get(ctx);
+    }
+
+    public synchronized void start() {
+        if (running) return;
+        running = true;
+        Thread t = new Thread(() -> {
+            while (running) {
+                try {
+                    ss = new ServerSocket();
+                    ss.setReuseAddress(true);
+                    ss.bind(new java.net.InetSocketAddress(Store.PORT));
+                    while (running) {
+                        Socket s = ss.accept();
+                        pool.execute(() -> handle(s));
+                    }
+                } catch (IOException e) {
+                    try { if (ss != null) ss.close(); } catch (IOException ignored) {}
+                    try { Thread.sleep(3000); } catch (InterruptedException ignored) {}
+                }
+            }
+        }, "web");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public synchronized void stop() {
+        running = false;
+        try { if (ss != null) ss.close(); } catch (IOException ignored) {}
+    }
+
+    // ---------------------------------------------------------------- request handling
+
+    private void handle(Socket s) {
+        try (Socket sock = s) {
+            sock.setSoTimeout(120_000);
+            InputStream in = new BufferedInputStream(sock.getInputStream(), 65536);
+            OutputStream out = sock.getOutputStream();
+            String head = readHead(in);
+            if (head == null) return;
+            String[] lines = head.split("\r\n");
+            String[] rl = lines[0].split(" ");
+            if (rl.length < 2) return;
+            String method = rl[0].toUpperCase(Locale.ROOT);
+            String target = rl[1];
+            Map<String, String> h = new HashMap<>();
+            for (int i = 1; i < lines.length; i++) {
+                int c = lines[i].indexOf(':');
+                if (c > 0) h.put(lines[i].substring(0, c).trim().toLowerCase(Locale.ROOT), lines[i].substring(c + 1).trim());
+            }
+            String path = target;
+            Map<String, String> q = new HashMap<>();
+            int qi = target.indexOf('?');
+            if (qi >= 0) {
+                path = target.substring(0, qi);
+                for (String kv : target.substring(qi + 1).split("&")) {
+                    int e = kv.indexOf('=');
+                    if (e > 0) q.put(dec(kv.substring(0, e)), dec(kv.substring(e + 1)));
+                }
+            }
+            long len = 0;
+            try { len = Long.parseLong(h.getOrDefault("content-length", "0")); } catch (NumberFormatException ignored) {}
+            route(method, path, q, h, len, in, out);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void route(String m, String path, Map<String, String> q, Map<String, String> h, long len,
+                       InputStream in, OutputStream out) throws Exception {
+        switch (path) {
+            case "/":
+            case "/index.html":
+                sendBytes(out, 200, "text/html; charset=utf-8", asset("panel.html"));
+                return;
+            case "/api/status":
+                sendJson(out, status());
+                return;
+            case "/thumb": {
+                File t = store.thumb(q.get("name"));
+                if (t == null) { sendText(out, 404, "no thumb"); return; }
+                sendFile(out, t, "image/jpeg");
+                return;
+            }
+            case "/api/upload":
+                if (!"POST".equals(m)) break;
+                upload(q.get("name"), len, in, out);
+                return;
+        }
+        if (!"POST".equals(m)) { sendText(out, 404, "not found"); return; }
+
+        String body = new String(readBody(in, Math.min(len, 1_000_000)), StandardCharsets.UTF_8);
+        String name = q.get("name");
+        switch (path) {
+            case "/api/delete":
+                store.delete(name);
+                Player.reload(ctx);
+                break;
+            case "/api/enable":
+                store.setEnabled(name, "1".equals(q.get("on")));
+                Player.reload(ctx);
+                break;
+            case "/api/order": {
+                JSONArray a = new JSONArray(body);
+                List<String> o = new ArrayList<>();
+                for (int i = 0; i < a.length(); i++) o.add(a.getString(i));
+                store.setOrder(o);
+                Player.reload(ctx);
+                break;
+            }
+            case "/api/play":
+                Player.playNow(ctx, name);
+                break;
+            case "/api/next":
+                Player.next(ctx);
+                break;
+            case "/api/settings":
+                if (q.containsKey("mute")) store.setMuted("1".equals(q.get("mute")));
+                if (q.containsKey("watchdog")) store.setWatchdog("1".equals(q.get("watchdog")));
+                if (q.containsKey("fit")) store.setFit(q.get("fit"));
+                Player.applySettings(ctx);
+                break;
+            case "/api/restart":
+                Player.restart(ctx);
+                break;
+            default:
+                sendText(out, 404, "not found");
+                return;
+        }
+        sendJson(out, status());
+    }
+
+    private void upload(String rawName, long len, InputStream in, OutputStream out) throws Exception {
+        if (len <= 0) { sendText(out, 411, "length required"); return; }
+        File base = store.dir;
+        StatFs fs = new StatFs(base.getAbsolutePath());
+        long free = fs.getAvailableBytes();
+        if (len > free - 50L * 1024 * 1024) {
+            sendText(out, 507, "אין מספיק מקום במכשיר");
+            return;
+        }
+        String name = store.uniqueName(rawName);
+        File part = new File(base, name + ".part");
+        long got = 0;
+        try (FileOutputStream fo = new FileOutputStream(part)) {
+            byte[] buf = new byte[256 * 1024];
+            while (got < len) {
+                int r = in.read(buf, 0, (int) Math.min(buf.length, len - got));
+                if (r < 0) break;
+                fo.write(buf, 0, r);
+                got += r;
+            }
+            fo.getFD().sync();
+        }
+        if (got != len) { part.delete(); sendText(out, 400, "upload interrupted"); return; }
+        File fin = new File(base, name);
+        if (!part.renameTo(fin)) { part.delete(); sendText(out, 500, "rename failed"); return; }
+        store.addToEnd(name);
+        store.thumb(name);
+        Player.reload(ctx);
+        JSONObject r = status();
+        r.put("uploaded", name);
+        sendJson(out, r);
+    }
+
+    private JSONObject status() throws Exception {
+        JSONObject o = new JSONObject();
+        JSONArray vids = new JSONArray();
+        Set<String> off = store.disabled();
+        for (String n : store.all()) {
+            File f = store.file(n);
+            JSONObject v = new JSONObject();
+            v.put("name", n);
+            v.put("size", f != null ? f.length() : 0);
+            v.put("on", !off.contains(n));
+            v.put("dur", DurCache.get(store, n));
+            vids.put(v);
+        }
+        o.put("videos", vids);
+        o.put("playing", Player.current == null ? JSONObject.NULL : Player.current);
+        o.put("visible", MainActivity.visible);
+        o.put("mute", store.muted());
+        o.put("watchdog", store.watchdog());
+        o.put("fit", store.fit());
+        o.put("url", Store.panelUrl());
+        StatFs fs = new StatFs(store.dir.getAbsolutePath());
+        o.put("free", fs.getAvailableBytes());
+        o.put("total", fs.getTotalBytes());
+        o.put("device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE);
+        o.put("uptime", android.os.SystemClock.elapsedRealtime());
+        return o;
+    }
+
+    /** Caches video durations so status polling stays cheap. */
+    static final class DurCache {
+        private static final Map<String, Long> m = new HashMap<>();
+        static synchronized long get(Store s, String n) {
+            File f = s.file(n);
+            String key = n + "|" + (f == null ? 0 : f.length());
+            Long v = m.get(key);
+            if (v == null) { v = s.durationMs(n); m.put(key, v); }
+            return v;
+        }
+    }
+
+    // ---------------------------------------------------------------- io helpers
+
+    private static String readHead(InputStream in) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        int state = 0, c;
+        while ((c = in.read()) != -1) {
+            b.write(c);
+            if (b.size() > 32768) return null;
+            if ((state == 0 || state == 2) && c == '\r') state++;
+            else if ((state == 1 || state == 3) && c == '\n') state++;
+            else state = c == '\r' ? 1 : 0;
+            if (state == 4) return b.toString("UTF-8");
+        }
+        return null;
+    }
+
+    private static byte[] readBody(InputStream in, long len) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        long got = 0;
+        while (got < len) {
+            int r = in.read(buf, 0, (int) Math.min(buf.length, len - got));
+            if (r < 0) break;
+            b.write(buf, 0, r);
+            got += r;
+        }
+        return b.toByteArray();
+    }
+
+    private byte[] asset(String n) throws IOException {
+        try (InputStream i = ctx.getAssets().open(n)) {
+            return readBody(i, Long.MAX_VALUE);
+        }
+    }
+
+    private static String dec(String s) {
+        try { return URLDecoder.decode(s, "UTF-8"); } catch (Exception e) { return s; }
+    }
+
+    private static void header(OutputStream out, int code, String type, long len) throws IOException {
+        String msg = code == 200 ? "OK" : code == 404 ? "Not Found" : "Error";
+        String h = "HTTP/1.1 " + code + " " + msg + "\r\n"
+                + "Content-Type: " + type + "\r\n"
+                + "Content-Length: " + len + "\r\n"
+                + "Cache-Control: no-store\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(h.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void sendBytes(OutputStream out, int code, String type, byte[] b) throws IOException {
+        header(out, code, type, b.length);
+        out.write(b);
+        out.flush();
+    }
+
+    private static void sendText(OutputStream out, int code, String t) throws IOException {
+        sendBytes(out, code, "text/plain; charset=utf-8", t.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void sendJson(OutputStream out, JSONObject o) throws IOException {
+        sendBytes(out, 200, "application/json; charset=utf-8", o.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void sendFile(OutputStream out, File f, String type) throws IOException {
+        header(out, 200, type, f.length());
+        try (FileInputStream i = new FileInputStream(f)) {
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = i.read(buf)) > 0) out.write(buf, 0, r);
+        }
+        out.flush();
+    }
+}
