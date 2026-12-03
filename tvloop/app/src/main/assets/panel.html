@@ -72,6 +72,20 @@
   .stor{font-size:12px;color:var(--mut);margin-top:10px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#1f2b45;border:1px solid var(--line);padding:12px 18px;border-radius:14px;font-size:14px;transition:.25s;z-index:9;max-width:90%}
   .toast.show{transform:translateX(-50%) translateY(0)}
+  body.follower .main-only{display:none!important}
+  .fol-only{display:none}
+  body.follower .fol-only{display:block}
+  .fbanner{background:linear-gradient(135deg,#1e3a8a,#0e7490);border-radius:18px;padding:16px;margin-bottom:14px}
+  .fbanner b{font-size:16px;display:block}
+  .fbanner span{font-size:13px;color:#cfe3ff;display:block;margin-top:4px}
+  .fol{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+  .fol .info{flex:1;min-width:0}
+  .fol .nm{font-weight:700;font-size:15px}
+  .fol .mt{font-size:12px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .addf{display:flex;gap:8px;margin-top:6px}
+  .addf input{flex:1;min-width:0;background:#0f182a;border:1px solid var(--line);border-radius:12px;color:var(--txt);font-size:16px;padding:12px;direction:ltr;text-align:left}
+  .addf .btn{flex:none;padding:12px 16px}
+  .hint{color:var(--mut);font-size:12px;margin-top:8px;line-height:1.5}
   .off-banner{display:none;background:#3b1d1d;border:1px solid #7f1d1d;color:#fecaca;border-radius:14px;padding:12px;font-size:14px;margin-bottom:14px;text-align:center}
 </style>
 </head>
@@ -87,6 +101,12 @@
 
   <div class="off-banner" id="offline">אין חיבור למסך. ודא שהטלפון והמסך על אותה רשת Wi‑Fi.</div>
 
+  <div class="fbanner fol-only">
+    <b>🔗 מסך משני · מסונכרן למסך הראשי</b>
+    <span id="fState">—</span>
+    <button class="btn" style="margin-top:12px;width:100%" onclick="if(confirm('להפוך את המכשיר הזה לראשי ולהפסיק סנכרון?'))api('/api/settings?role=main')">הפוך למכשיר ראשי</button>
+  </div>
+
   <div class="card">
     <div class="now">
       <img id="nowImg" alt="">
@@ -96,12 +116,12 @@
       </div>
     </div>
     <div class="row" style="margin-top:14px">
-      <button class="btn" onclick="api('/api/next')">⏭ הבא</button>
+      <button class="btn main-only" onclick="api('/api/next')">⏭ הבא</button>
       <button class="btn" onclick="api('/api/restart').then(()=>toast('הנגן מופעל מחדש'))">⟳ הפעל נגן מחדש</button>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card main-only">
     <label class="drop" id="drop">
       <svg viewBox="0 0 24 24"><path d="M19 13v6H5v-6H3v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6zM11 6.83V16h2V6.83l3.59 3.58L18 9l-6-6-6 6 1.41 1.41z"/></svg>
       <b>העלאת סרטונים</b>
@@ -117,9 +137,19 @@
     <div class="stor" id="stor"></div>
   </div>
 
+  <div class="card main-only">
+    <h2>מסכים מסונכרנים <small id="fcount"></small></h2>
+    <div id="fols"></div>
+    <div class="addf">
+      <input id="fip" inputmode="decimal" placeholder="192.168.33.__" autocomplete="off">
+      <button class="btn pri" onclick="addF()">הוסף מסך</button>
+    </div>
+    <div class="hint">מתקינים את האפליקציה על המכשיר הנוסף, מכניסים כאן את כתובת ה־IP שמופיעה עליו, והוא יעתיק את כל הסרטונים מהמסך הזה ויציג אותם יחד איתו באותו רגע.</div>
+  </div>
+
   <div class="card">
     <h2>הגדרות</h2>
-    <div class="set">
+    <div class="set main-only">
       <div class="l"><b>השתקה</b><span>ניגון ללא קול</span></div>
       <label class="sw"><input type="checkbox" id="mute"><i></i></label>
     </div>
@@ -127,7 +157,7 @@
       <div class="l"><b>החזרה אוטומטית למסך</b><span>אם מישהו יוצא מהנגן – הוא חוזר תוך 20 שניות</span></div>
       <label class="sw"><input type="checkbox" id="wd"><i></i></label>
     </div>
-    <div class="set">
+    <div class="set main-only">
       <div class="l"><b>תצוגה</b><span>שמירה על יחס או מילוי כל המסך</span></div>
       <div class="seg"><button data-fit="fit">מלא יחס</button><button data-fit="fill">מתיחה</button></div>
     </div>
@@ -162,6 +192,20 @@ async function load(){
 
 function render(){
   if(!S)return;
+  const fol=S.role==='follower';
+  document.body.classList.toggle('follower',fol);
+  if(fol)$('#fState').textContent=(S.masterOnline?'מחובר למסך הראשי '+S.master:'אין חיבור למסך הראשי '+S.master+' · ממשיך לנגן לבד')+(S.syncState?' · '+S.syncState:'');
+  const F=S.followers||[];
+  $('#fcount').textContent=F.length?F.filter(f=>f.online).length+' מתוך '+F.length+' מחוברים':'';
+  $('#fols').innerHTML=F.length?F.map(f=>`
+    <div class="fol">
+      <span class="dot ${f.online?'on':''}"></span>
+      <div class="info">
+        <div class="nm">${esc(f.dev||'מסך משני')} <span style="color:var(--mut);font-weight:400;font-size:13px;direction:ltr;display:inline-block">${esc(f.ip)}</span></div>
+        <div class="mt">${f.online?esc(f.state||'מתחבר…'):'לא מחובר'}${f.online&&f.playing?' · '+esc(f.playing):''}</div>
+      </div>
+      <button class="ic del" title="נתק" onclick="rmF('${esc(f.ip)}')">✕</button>
+    </div>`).join(''):'<div class="empty" style="padding:8px">עוד לא הוספת מסכים משניים</div>';
   $('#dot').classList.toggle('on',!!S.visible);
   $('#dev').textContent=(S.visible?'מוצג על המסך':'הנגן לא על המסך')+' · '+S.device;
   $('#nowName').textContent=S.playing||'—';
@@ -180,7 +224,7 @@ function render(){
       <div class="info">
         <div class="nm">${S.playing===v.name?'<span class="badge">מתנגן</span>':''}${esc(v.name)}</div>
         <div class="mt">${dur(v.dur)}${v.dur?' · ':''}${sz(v.size)}${v.on?'':' · מושבת'}</div>
-        <div class="acts">
+        <div class="acts main-only">
           <button class="ic play" title="נגן עכשיו" onclick="act('play',${i})">▶</button>
           <button class="ic" title="למעלה" ${i===0?'disabled':''} onclick="mv(${i},-1)">▲</button>
           <button class="ic" title="למטה" ${i===S.videos.length-1?'disabled':''} onclick="mv(${i},1)">▼</button>
@@ -191,6 +235,11 @@ function render(){
     </div>`).join('');
 }
 
+function addF(){
+  const ip=$('#fip').value.trim(); if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){toast('כתובת IP לא תקינה');return}
+  api('/api/addfollower?ip='+encodeURIComponent(ip)).then(r=>{if(r){$('#fip').value='';toast('המסך נוסף, מתחיל להעתיק סרטונים')}});
+}
+function rmF(ip){ if(confirm('לנתק את '+ip+' מהסנכרון? הסרטונים שכבר הועתקו יישארו בו.'))api('/api/removefollower?ip='+encodeURIComponent(ip)); }
 function act(a,i){
   const v=S.videos[i], q='?name='+encodeURIComponent(v.name);
   if(a==='play')api('/api/play'+q).then(()=>toast('מנגן: '+v.name));

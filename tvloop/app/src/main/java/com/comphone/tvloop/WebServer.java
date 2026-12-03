@@ -39,6 +39,7 @@ public final class WebServer {
     public WebServer(Context c) {
         ctx = c.getApplicationContext();
         store = Store.get(ctx);
+        Followers.init(ctx);
     }
 
     public synchronized void start() {
@@ -100,14 +101,44 @@ public final class WebServer {
             }
             long len = 0;
             try { len = Long.parseLong(h.getOrDefault("content-length", "0")); } catch (NumberFormatException ignored) {}
-            route(method, path, q, h, len, in, out);
+            String remote = sock.getInetAddress() == null ? "" : sock.getInetAddress().getHostAddress();
+            route(method, path, q, h, len, in, out, remote);
         } catch (Throwable ignored) {
         }
     }
 
     private void route(String m, String path, Map<String, String> q, Map<String, String> h, long len,
-                       InputStream in, OutputStream out) throws Exception {
+                       InputStream in, OutputStream out, String remote) throws Exception {
         switch (path) {
+            case "/api/sync": {
+                Followers.seen(remote, q);
+                JSONObject o = new JSONObject();
+                o.put("t", android.os.SystemClock.elapsedRealtime());
+                o.put("playing", Player.current == null ? JSONObject.NULL : Player.current);
+                o.put("pos", Player.positionNow());
+                o.put("isPlaying", Player.playing);
+                o.put("mute", store.muted());
+                o.put("fit", store.fit());
+                JSONArray vids = new JSONArray();
+                Set<String> off = store.disabled();
+                for (String n : store.all()) {
+                    File f = store.file(n);
+                    JSONObject v = new JSONObject();
+                    v.put("name", n);
+                    v.put("size", f != null ? f.length() : 0);
+                    v.put("on", !off.contains(n));
+                    vids.put(v);
+                }
+                o.put("videos", vids);
+                sendJson(out, o);
+                return;
+            }
+            case "/dl": {
+                File f = store.file(q.get("name"));
+                if (f == null || !f.exists()) { sendText(out, 404, "no file"); return; }
+                sendFile(out, f, "application/octet-stream");
+                return;
+            }
             case "/":
             case "/index.html":
                 sendBytes(out, 200, "text/html; charset=utf-8", asset("panel.html"));
@@ -157,8 +188,28 @@ public final class WebServer {
                 if (q.containsKey("mute")) store.setMuted("1".equals(q.get("mute")));
                 if (q.containsKey("watchdog")) store.setWatchdog("1".equals(q.get("watchdog")));
                 if (q.containsKey("fit")) store.setFit(q.get("fit"));
+                if (q.containsKey("role")) {
+                    store.setRole(q.get("role"), q.getOrDefault("master", ""));
+                    Player.reload(ctx);
+                }
                 Player.applySettings(ctx);
                 break;
+            case "/api/addfollower": {
+                String ip = q.getOrDefault("ip", "").trim();
+                String me = Store.ip();
+                if (ip.isEmpty() || me == null) { sendText(out, 400, "חסרה כתובת"); return; }
+                if (ip.equals(me)) { sendText(out, 400, "זו הכתובת של המכשיר הזה"); return; }
+                String err = SyncClient.post("http://" + ip + ":" + Store.PORT + "/api/settings?role=follower&master=" + me);
+                if (err != null) { sendText(out, 502, "לא הצלחתי להתחבר ל-" + ip + ". ודא שהאפליקציה מותקנת ופתוחה בו."); return; }
+                Followers.add(ip);
+                break;
+            }
+            case "/api/removefollower": {
+                String ip = q.getOrDefault("ip", "").trim();
+                SyncClient.post("http://" + ip + ":" + Store.PORT + "/api/settings?role=main");
+                Followers.remove(ip);
+                break;
+            }
             case "/api/restart":
                 Player.restart(ctx);
                 break;
@@ -227,7 +278,66 @@ public final class WebServer {
         o.put("total", fs.getTotalBytes());
         o.put("device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE);
         o.put("uptime", android.os.SystemClock.elapsedRealtime());
+        o.put("role", store.isFollower() ? "follower" : "main");
+        o.put("master", store.master());
+        o.put("syncState", SyncClient.state);
+        o.put("masterOnline", SyncClient.masterOnline());
+        o.put("followers", Followers.list());
         return o;
+    }
+
+    /** Follower screens known to this main device. */
+    static final class Followers {
+        private static final Map<String, JSONObject> m = new java.util.LinkedHashMap<>();
+        private static android.content.SharedPreferences prefs;
+
+        static synchronized void init(Context c) {
+            if (prefs != null) return;
+            prefs = c.getSharedPreferences("followers", Context.MODE_PRIVATE);
+            for (String ip : prefs.getAll().keySet()) m.put(ip, blank(ip));
+        }
+
+        private static JSONObject blank(String ip) {
+            JSONObject o = new JSONObject();
+            try { o.put("ip", ip); o.put("seen", 0L); } catch (Exception ignored) {}
+            return o;
+        }
+
+        static synchronized void add(String ip) {
+            if (!m.containsKey(ip)) m.put(ip, blank(ip));
+            if (prefs != null) prefs.edit().putBoolean(ip, true).apply();
+        }
+
+        static synchronized void remove(String ip) {
+            m.remove(ip);
+            if (prefs != null) prefs.edit().remove(ip).apply();
+        }
+
+        static synchronized void seen(String ip, Map<String, String> q) {
+            add(ip);
+            JSONObject o = m.get(ip);
+            try {
+                o.put("seen", android.os.SystemClock.elapsedRealtime());
+                o.put("dev", q.getOrDefault("dev", ""));
+                o.put("playing", q.getOrDefault("playing", ""));
+                o.put("state", q.getOrDefault("state", ""));
+            } catch (Exception ignored) {}
+        }
+
+        static synchronized JSONArray list() {
+            JSONArray a = new JSONArray();
+            long now = android.os.SystemClock.elapsedRealtime();
+            for (JSONObject o : m.values()) {
+                try {
+                    JSONObject c = new JSONObject(o.toString());
+                    long seen = o.optLong("seen", 0);
+                    c.put("online", seen > 0 && now - seen < 8000);
+                    c.remove("seen");
+                    a.put(c);
+                } catch (Exception ignored) {}
+            }
+            return a;
+        }
     }
 
     /** Caches video durations so status polling stays cheap. */

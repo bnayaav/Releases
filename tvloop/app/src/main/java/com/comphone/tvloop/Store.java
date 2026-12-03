@@ -141,6 +141,18 @@ public final class Store {
     public void setMuted(boolean m) { prefs.edit().putBoolean("mute", m).apply(); }
     public boolean watchdog() { return prefs.getBoolean("watchdog", true); }
     public void setWatchdog(boolean w) { prefs.edit().putBoolean("watchdog", w).apply(); }
+    public String role() { return prefs.getString("role", "main"); }
+    public boolean isFollower() { return "follower".equals(role()) && !master().isEmpty(); }
+    public String master() { return prefs.getString("master", ""); }
+    public void setRole(String role, String master) {
+        prefs.edit().putString("role", "follower".equals(role) ? "follower" : "main")
+                .putString("master", master == null ? "" : master.trim()).apply();
+    }
+
+    public synchronized void setDisabledAll(java.util.Collection<String> names) {
+        writeArr("disabled", new ArrayList<>(names));
+    }
+
     public String fit() { return prefs.getString("fit", "fit"); }
     public void setFit(String f) { prefs.edit().putString("fit", "fill".equals(f) ? "fill" : "fit").apply(); }
 

@@ -8,6 +8,21 @@ import android.provider.Settings;
 /** Bridge from the web panel / service to the on-screen player activity. */
 public final class Player {
     public static volatile String current;
+    /** Last sampled playback position (ms) and when it was sampled (elapsedRealtime). */
+    public static volatile long posMs, posAt, durMs;
+    public static volatile boolean playing;
+
+    /** Position right now, extrapolated from the last sample. */
+    public static long positionNow() {
+        long p = posMs;
+        if (playing) p += android.os.SystemClock.elapsedRealtime() - posAt;
+        if (durMs > 0 && p > durMs) p = durMs;
+        return p;
+    }
+
+    public static void follow(String name, long pos, long localRef, boolean masterPlaying) {
+        run(() -> { MainActivity a = MainActivity.instance; if (a != null) a.follow(name, pos, localRef, masterPlaying); });
+    }
 
     private Player() {}
 

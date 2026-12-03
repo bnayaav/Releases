@@ -21,6 +21,7 @@ public class LoopService extends Service {
     private static volatile long pauseUntil = 0;
 
     private WebServer web;
+    private SyncClient sync;
     private PowerManager.WakeLock cpuLock;
     private WifiManager.WifiLock wifiLock;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -51,6 +52,8 @@ public class LoopService extends Service {
         }
         web = new WebServer(this);
         web.start();
+        sync = new SyncClient(this);
+        sync.start();
         h.postDelayed(watchdog, 15_000);
     }
 
@@ -114,6 +117,7 @@ public class LoopService extends Service {
     public void onDestroy() {
         h.removeCallbacksAndMessages(null);
         if (web != null) web.stop();
+        if (sync != null) sync.stop();
         try { if (cpuLock != null) cpuLock.release(); } catch (Throwable ignored) {}
         try { if (wifiLock != null) wifiLock.release(); } catch (Throwable ignored) {}
         super.onDestroy();

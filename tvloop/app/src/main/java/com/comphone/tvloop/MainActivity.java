@@ -94,6 +94,81 @@ public class MainActivity extends Activity {
         showInfo(20_000);
         reloadPlaylist();
         h.postDelayed(health, 30_000);
+        h.post(tick);
+    }
+
+    /** Samples playback position so the panel / followers can read it from other threads. */
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            try {
+                boolean p = video.isPlaying();
+                Player.posMs = p || prepared ? video.getCurrentPosition() : 0;
+                Player.posAt = SystemClock.elapsedRealtime();
+                Player.playing = p;
+                Player.durMs = prepared ? video.getDuration() : 0;
+            } catch (Throwable ignored) {}
+            h.postDelayed(this, 100);
+        }
+    };
+
+    // ------------------------------------------------------------------ follower sync
+
+    private boolean prepared = false;
+    private String followName;
+    private long followPos, followRef;
+    private long lastSeek = 0;
+    private float speed = 1f;
+
+    private long followTarget() {
+        return followPos + (SystemClock.elapsedRealtime() - followRef);
+    }
+
+    /** Called ~1.4x/sec on follower devices with the main device's playback position. */
+    public void follow(String name, long pos, long localRef, boolean masterPlaying) {
+        if (!store.isFollower()) return;
+        File f = store.file(name);
+        if (f == null || !f.exists()) return; // not downloaded yet: keep playing on our own
+        followName = name;
+        followPos = pos;
+        followRef = localRef;
+        if (!name.equals(Player.current)) {
+            center.setVisibility(View.GONE);
+            playByName(name);
+            return;
+        }
+        if (!prepared || !video.isPlaying()) return;
+        long now = SystemClock.elapsedRealtime();
+        long target = followTarget();
+        long dur = video.getDuration();
+        long local = video.getCurrentPosition();
+        long diff = local - target;
+        if (dur > 0) {
+            while (diff > dur / 2) diff -= dur;
+            while (diff < -dur / 2) diff += dur;
+            target = ((target % dur) + dur) % dur;
+        }
+        if (Math.abs(diff) > 350) {
+            if (now - lastSeek > 3000) {
+                lastSeek = now;
+                setSpeed(1f);
+                video.seekTo((int) Math.min(Math.max(0, target + 120), Math.max(0, dur - 50)));
+            }
+        } else if (Math.abs(diff) > 35) {
+            setSpeed(diff > 0 ? 0.96f : 1.04f);
+        } else {
+            setSpeed(1f);
+        }
+    }
+
+    private void setSpeed(float s) {
+        if (Build.VERSION.SDK_INT < 23 || Math.abs(s - speed) < 0.001f) return;
+        MediaPlayer mp = video.player();
+        if (mp == null) return;
+        try {
+            mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(s));
+            speed = s;
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -195,6 +270,7 @@ public class MainActivity extends Activity {
         File f = store.file(name);
         if (f == null || !f.exists()) { list = store.playlist(); h.postDelayed(this::playNext, 300); return; }
         Player.current = name;
+        prepared = false;
         lastPos = -1;
         stuckTicks = 0;
         video.stopPlayback();
@@ -204,11 +280,20 @@ public class MainActivity extends Activity {
 
     private void onPrepared(MediaPlayer mp) {
         fails = 0;
+        prepared = true;
+        speed = 1f;
         video.setLooping(list.size() == 1);
         mp.setLooping(list.size() == 1);
         float v = store.muted() ? 0f : 1f;
         mp.setVolume(v, v);
         video.setVideoSize(mp.getVideoWidth(), mp.getVideoHeight());
+        if (store.isFollower() && Player.current != null && Player.current.equals(followName)
+                && SyncClient.masterOnline()) {
+            long t = followTarget() + 150;
+            int dur = mp.getDuration();
+            if (dur > 0) t = t % dur;
+            if (t > 200) { mp.seekTo((int) t); lastSeek = SystemClock.elapsedRealtime(); }
+        }
         video.start();
     }
 
