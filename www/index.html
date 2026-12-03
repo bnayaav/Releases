@@ -305,7 +305,9 @@ function vHome() {
   if (week.length) {
     h += '<div class="card"><h2>השבוע הקרוב</h2><div class="list" style="margin:0">' + week.map(apptRow).join('') + '</div></div>';
   }
+  h += '<div class="muted center" id="homever" style="font-size:13px;margin:6px 0 24px"></div>';
   $('app').innerHTML = h;
+  appInfo().then(i => { const e = $('homever'); if (e) e.textContent = 'גרסה ' + i.versionName; });
 }
 function tile(h, ic, t, s) { return '<button class="tile" onclick="go(\'' + h + '\')"><span class="ic">' + ic + '</span><div>' + t + '<small>' + esc(s) + '</small></div></button>'; }
 function apptRow(a) {
@@ -955,7 +957,8 @@ async function checkUpdate(manual) {
   const info = await appInfo();
   if (!isNative && !manual) return;
   const last = Number(localStorage.getItem('upd-check') || 0);
-  if (!manual && Date.now() - last < 3 * 3600e3) return;
+  if (manual !== 'boot' && !manual && Date.now() - last < 30 * 60e3) return;
+  if (manual === 'boot') manual = false;
   try {
     let rel = null;
     try {
@@ -1023,7 +1026,7 @@ function showUpdate(rel, asset) {
   if (isNative) {
     try { await N.ensureStorage(); } catch (e) {}
     if (DB.meta.updated) commit(); // refresh the public backup copy on every launch
-    setTimeout(() => checkUpdate(false), 1500);
+    setTimeout(() => checkUpdate('boot'), 1200);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
   }
 })().catch(e => window.__bootShow && window.__bootShow(e && e.message ? e.message : e));
