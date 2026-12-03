@@ -110,7 +110,8 @@ a{color:var(--p2)}
 /* ================= platform ================= */
 const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const N = isNative ? window.Capacitor.registerPlugin('ClinicNative') : null;
-const REPO_API = 'https://api.github.com/repos/bnayaav/Releases/releases/latest';
+const UPDATE_API = 'https://clinic-updates-production.up.railway.app/latest';
+const REPO_API = 'https://api.github.com/repos/bnayaav/Releases/releases?per_page=50';
 const LS_KEY = 'clinic-db';
 
 /* ================= helpers ================= */
@@ -938,13 +939,25 @@ async function checkUpdate(manual) {
   const last = Number(localStorage.getItem('upd-check') || 0);
   if (!manual && Date.now() - last < 3 * 3600e3) return;
   try {
-    const r = await fetch(REPO_API, {headers: {Accept: 'application/vnd.github+json'}, cache: 'no-store'});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const rel = await r.json();
+    let rel = null;
+    try {
+      const r = await fetch(UPDATE_API, {cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (d.apkUrl) rel = {tag_name: d.tag_name, body: d.body, code: Number(d.versionCode), asset: {size: d.size, browser_download_url: d.apkUrl}};
+    } catch (e) {
+      const r = await fetch(REPO_API, {headers: {Accept: 'application/vnd.github+json'}, cache: 'no-store'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const list = await r.json();
+      for (const g of list) {
+        if (g.draft || !/^clinic-\d+$/.test(String(g.tag_name || ''))) continue;
+        const a = (g.assets || []).find(x => x.name === 'clinic.apk');
+        const code = Number(String(g.tag_name).slice(7));
+        if (a && (!rel || code > rel.code)) rel = {tag_name: g.tag_name, body: g.body, code, asset: a};
+      }
+    }
     localStorage.setItem('upd-check', String(Date.now()));
-    const code = Number((String(rel.tag_name || '').match(/(\d+)\s*$/) || [0, 0])[1]);
-    const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
-    if (asset && code > Number(info.versionCode || 0)) showUpdate(rel, asset);
+    if (rel && rel.code > Number(info.versionCode || 0)) showUpdate(rel, rel.asset);
     else if (manual) toast('האפליקציה מעודכנת (' + info.versionName + ')');
   } catch (e) {
     if (manual) toast('לא ניתן לבדוק עדכונים כרגע');
@@ -954,7 +967,7 @@ function showUpdate(rel, asset) {
   if ($('upd')) return;
   const notes = String(rel.body || '').replace(/\r/g, '').trim();
   const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'upd';
-  ov.innerHTML = '<div class="sheet"><div class="uphero">🌱</div><h2>גרסה חדשה זמינה!</h2><div class="center muted">' + esc(String(rel.tag_name || '').replace(/^v/, 'גרסה ')) + ' · ' + (asset.size ? (asset.size / 1048576).toFixed(1) + ' MB' : '') + '</div>' +
+  ov.innerHTML = '<div class="sheet"><div class="uphero">🌱</div><h2>גרסה חדשה זמינה!</h2><div class="center muted">' + 'גרסה 1.0.' + esc(String(rel.code || '')) + ' · ' + (asset.size ? (asset.size / 1048576).toFixed(1) + ' MB' : '') + '</div>' +
     (notes ? '<div class="notes">' + esc(notes) + '</div>' : '<div style="height:10px"></div>') +
     '<div class="center muted" style="font-size:14px">הנתונים שלך נשמרים – העדכון לא מוחק דבר.</div>' +
     '<div class="bar" id="ubar" style="display:none"><i id="ubi"></i></div><div class="center muted" id="utx"></div>' +

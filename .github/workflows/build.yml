@@ -1,9 +1,15 @@
-name: Build & Release APK
+name: Clinic app – build & release APK
 
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md']
+    paths:
+      - 'www/**'
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -71,11 +77,11 @@ jobs:
         if: env.HAS_KEY == '1'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
+          tag_name: clinic-${{ github.run_number }}
           name: הקליניקה שלי 1.0.${{ github.run_number }}
           body_path: notes.txt
           files: clinic.apk
-          make_latest: true
+          make_latest: false
 
       - name: Signing secrets missing
         if: env.HAS_KEY != '1'
