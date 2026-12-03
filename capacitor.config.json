@@ -1,0 +1,6 @@
+{
+  "appId": "com.comphone.clinic",
+  "appName": "הקליניקה שלי",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

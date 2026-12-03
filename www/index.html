@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#118A80">
+<title>הקליניקה שלי</title>
+<style>
+:root{--p:#118A80;--p2:#0d6f67;--pl:#e3f4f2;--bg:#f4f7f7;--card:#fff;--tx:#1d2b2a;--mut:#6b7c7a;--bd:#dbe5e4;--ok:#1f9d55;--bad:#d64545;--warn:#e8a317;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Hebrew",Arial,sans-serif;font-size:17px}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.top{position:sticky;top:0;z-index:20;background:var(--p);color:#fff;display:flex;align-items:center;gap:8px;padding:12px 12px;padding-top:calc(12px + env(safe-area-inset-top));box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.top h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{background:rgba(255,255,255,.16);border:0;color:#fff;width:44px;height:44px;border-radius:12px;font-size:22px;display:flex;align-items:center;justify-content:center}
+main{padding:14px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid var(--bd)}
+.card h2{font-size:18px;margin:0 0 10px;color:var(--p2)}
+.card h3{font-size:16px;margin:14px 0 6px;color:var(--p2)}
+.tiles{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px}
+.tile{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:18px 16px;font-size:19px;font-weight:600;color:var(--tx);text-align:right;width:100%;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.tile .ic{width:52px;height:52px;border-radius:14px;background:var(--pl);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.tile small{display:block;font-weight:400;color:var(--mut);font-size:14px;margin-top:2px}
+.tiles2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.tiles2 .tile{flex-direction:column;text-align:center;font-size:16px;padding:14px 8px;gap:8px}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#fff;color:var(--tx)}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--p);border-color:var(--p)}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:600;background:var(--p);color:#fff;margin-top:10px;min-height:52px}
+.btn.sec{background:var(--pl);color:var(--p2)}
+.btn.out{background:#fff;color:var(--p2);border:1px solid var(--bd)}
+.btn.danger{background:#fdecec;color:var(--bad)}
+.btn:active,.tile:active,.li:active{transform:scale(.985)}
+.list{background:var(--card);border-radius:var(--r);border:1px solid var(--bd);overflow:hidden;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid var(--bd);width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;text-align:right;color:var(--tx)}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.li .t{font-weight:600}
+.li .s{font-size:14px;color:var(--mut);margin-top:2px}
+.av{width:42px;height:42px;border-radius:50%;background:var(--pl);color:var(--p2);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.chev{color:var(--mut);font-size:20px}
+.badge{display:inline-block;font-size:12px;padding:3px 9px;border-radius:20px;background:var(--pl);color:var(--p2);font-weight:600;white-space:nowrap}
+.badge.ok{background:#e4f6ec;color:var(--ok)}.badge.bad{background:#fdecec;color:var(--bad)}.badge.warn{background:#fdf3dc;color:#a16c00}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--bd)}
+.kv:last-child{border-bottom:0}.kv b{color:var(--mut);font-weight:500;flex-shrink:0}.kv span{text-align:left;word-break:break-word}
+.pre{white-space:pre-wrap;line-height:1.55}
+.muted{color:var(--mut)}.center{text-align:center}
+.empty{text-align:center;color:var(--mut);padding:26px 10px}
+.seg{display:flex;background:var(--pl);border-radius:14px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:11px;border-radius:11px;font:inherit;font-weight:600;color:var(--p2)}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.nav{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.nav .lbl{flex:1;text-align:center;font-weight:700}
+.nav button{width:48px;height:48px;border-radius:12px;border:1px solid var(--bd);background:#fff;font-size:20px}
+.day{margin-bottom:12px}
+.dayh{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:4px 4px 8px}
+.dayh.today{color:var(--p)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.slot{border:1px dashed var(--p);background:#fff;color:var(--p2);border-radius:12px;padding:12px 6px;font:inherit;font-weight:600;text-align:center}
+.slot.bk{border:0;background:var(--p);color:#fff;text-align:right;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 14px}
+.slot.bk.done{background:#7fb8b2}
+.slot.past{opacity:.35;pointer-events:none}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mh{text-align:center;font-size:13px;color:var(--mut);padding:4px 0}
+.mc{aspect-ratio:1/1.15;border-radius:10px;background:#fff;border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 2px;font:inherit;font-size:15px}
+.mc.o{visibility:hidden}.mc.t{border:2px solid var(--p)}.mc.sel{background:var(--pl)}
+.mc .d1{font-size:11px;background:var(--p);color:#fff;border-radius:8px;padding:0 5px;margin-top:3px}
+.mc .d2{font-size:11px;color:var(--ok);margin-top:2px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{padding:9px 6px;border-bottom:1px solid var(--bd);text-align:right}
+.tbl th{color:var(--mut);font-weight:500;font-size:13px}
+.tbl tr.cx td{text-decoration:line-through;color:var(--mut)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.stat div{background:var(--pl);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--p2)}
+.stat span{font-size:13px;color:var(--mut)}
+.toggle{display:flex;gap:8px}
+.toggle button{flex:1;border:1px solid var(--bd);background:#fff;border-radius:12px;padding:12px;font:inherit;font-weight:600;color:var(--mut)}
+.toggle button.on.y{background:#e4f6ec;border-color:var(--ok);color:var(--ok)}
+.toggle button.on.n{background:#fdecec;border-color:var(--bad);color:var(--bad)}
+.banner{background:#fdf3dc;border:1px solid #f1d48f;color:#7a5200;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.banner button{margin-right:auto;border:0;background:#a16c00;color:#fff;border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;white-space:nowrap}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{margin:0;display:flex;align-items:center;gap:4px;background:var(--pl);border-radius:10px;padding:8px 10px;color:var(--tx)}
+.days input{width:auto}
+#toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(120px);background:#1d2b2a;color:#fff;padding:13px 20px;border-radius:14px;z-index:100;transition:transform .25s;max-width:90%;text-align:center}
+#toast.on{transform:translateX(-50%) translateY(0)}
+.ov{position:fixed;inset:0;background:rgba(10,30,28,.55);z-index:90;display:flex;align-items:flex-end;justify-content:center;animation:fd .2s}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom));animation:su .28s cubic-bezier(.2,.9,.3,1.2);max-height:90vh;overflow:auto}
+@keyframes su{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fd{from{opacity:0}to{opacity:1}}
+.uphero{width:84px;height:84px;margin:0 auto 10px;border-radius:24px;background:linear-gradient(160deg,#16a094,#0d6f67);display:flex;align-items:center;justify-content:center;font-size:42px;box-shadow:0 8px 24px rgba(17,138,128,.35)}
+.sheet h2{text-align:center;margin:6px 0 4px}
+.notes{background:var(--bg);border-radius:12px;padding:12px;margin:12px 0;white-space:pre-wrap;font-size:15px;max-height:180px;overflow:auto}
+.bar{height:12px;background:var(--pl);border-radius:8px;overflow:hidden;margin:14px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#16a094,#0d6f67);transition:width .2s}
+.search{position:relative;margin-bottom:12px}
+.fab{position:fixed;left:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;background:var(--p);color:#fff;border:0;font-size:30px;box-shadow:0 6px 18px rgba(17,138,128,.4);z-index:30}
+a{color:var(--p2)}
+</style>
+</head>
+<body>
+<div id="topbar"></div>
+<main id="app"></main>
+<div id="toast"></div>
+<script>
+'use strict';
+/* ================= platform ================= */
+const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const N = isNative ? window.Capacitor.registerPlugin('ClinicNative') : null;
+const REPO_API = 'https://api.github.com/repos/bnayaav/Releases/releases/latest';
+const LS_KEY = 'clinic-db';
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const toDate = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const todayIso = () => iso(new Date());
+const fmtD = s => { if (!s) return ''; const [y, m, d] = String(s).split('-'); return d + '/' + m + '/' + y; };
+const dayName = s => DAYS[toDate(s).getDay()];
+const money = n => '₪' + (Number(n) || 0).toLocaleString('he-IL', {maximumFractionDigits: 2});
+const tmin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
+const mint = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return iso(d); };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2600); }
+const val = id => { const e = $(id); return e ? e.value.trim() : ''; };
+const initials = n => String(n || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('');
+
+/* Hebrew year */
+function hyNum(dateStr) {
+  const s = new Intl.DateTimeFormat('en-u-ca-hebrew', {year: 'numeric'}).format(toDate(dateStr));
+  return Number((s.match(/\d+/) || ['0'])[0]);
+}
+function gem(year) {
+  let n = year % 1000, out = '';
+  const H = [[400,'ת'],[300,'ש'],[200,'ר'],[100,'ק']];
+  for (const [v, l] of H) while (n >= v) { out += l; n -= v; }
+  if (n === 15) out += 'טו'; else if (n === 16) out += 'טז';
+  else {
+    const T = ['','י','כ','ל','מ','נ','ס','ע','פ','צ'], U = ['','א','ב','ג','ד','ה','ו','ז','ח','ט'];
+    out += T[Math.floor(n / 10)] + U[n % 10];
+  }
+  return out.length > 1 ? out.slice(0, -1) + '״' + out.slice(-1) : out + '׳';
+}
+const hMonth = s => new Intl.DateTimeFormat('he-u-ca-hebrew', {month: 'long'}).format(toDate(s));
+
+/* ================= data ================= */
+const DEFAULT_DB = () => ({
+  v: 1,
+  patients: [], appointments: [], sessions: [], receipts: [],
+  settings: {
+    businessName: '', therapist: '', dealerType: 'עוסק פטור', dealerNo: '', address: '', phone: '', email: '',
+    taxOffice: '', taxFile: '', receiptStart: 1, defaultPrice: 0,
+    workDays: [0, 1, 2, 3, 4], startHour: '09:00', endHour: '20:00', slot: 60
+  },
+  meta: {updated: 0, lastExport: 0, receiptSeq: 0}
+});
+let DB = DEFAULT_DB();
+
+function normalize(d) {
+  const base = DEFAULT_DB();
+  d = d && typeof d === 'object' ? d : {};
+  for (const k of ['patients','appointments','sessions','receipts']) if (!Array.isArray(d[k])) d[k] = [];
+  d.settings = Object.assign(base.settings, d.settings || {});
+  d.meta = Object.assign(base.meta, d.meta || {});
+  return d;
+}
+
+async function loadDB() {
+  let fromNative = null, fromLs = null;
+  if (isNative) {
+    try { const r = await N.load(); if (r && r.data) fromNative = JSON.parse(r.data); } catch (e) { console.error(e); }
+  }
+  try { const s = localStorage.getItem(LS_KEY); if (s) fromLs = JSON.parse(s); } catch (e) {}
+  let pick = fromNative || fromLs;
+  if (fromNative && fromLs && (fromLs.meta && fromLs.meta.updated || 0) > (fromNative.meta && fromNative.meta.updated || 0)) pick = fromLs;
+  DB = normalize(pick);
+}
+
+let saving = Promise.resolve();
+function commit() {
+  DB.meta.updated = Date.now();
+  const s = JSON.stringify(DB);
+  try { localStorage.setItem(LS_KEY, s); } catch (e) {}
+  if (isNative) {
+    saving = saving.then(() => N.save({data: s})).catch(e => { console.error(e); toast('שגיאה בשמירה! נסה שוב'); });
+  }
+  return saving;
+}
+
+const P = id => DB.patients.find(p => p.id === id);
+const patientSessions = pid => DB.sessions.filter(s => s.pid === pid).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+const sessionNo = s => patientSessions(s.pid).findIndex(x => x.id === s.id) + 1;
+const activeAppts = () => DB.appointments.filter(a => a.status !== 'cancelled');
+function nextAppt(pid) {
+  const now = todayIso(), nm = nowMin();
+  return activeAppts().filter(a => a.pid === pid && a.status === 'scheduled' && (a.date > now || (a.date === now && tmin(a.time) + (+a.duration || 0) >= nm)))
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+}
+function lastReminder(pid) {
+  const ss = patientSessions(pid).filter(s => s.reminder);
+  return ss.length ? ss[ss.length - 1].reminder : '';
+}
+
+/* ================= router ================= */
+function parseHash() {
+  const h = decodeURIComponent(location.hash.slice(1)) || 'home';
+  const [path, qs] = h.split('?');
+  return {parts: path.split('/'), q: Object.fromEntries(new URLSearchParams(qs || ''))};
+}
+const go = h => { location.hash = h; };
+const replace = h => { location.replace('#' + h); };
+const back = () => { if (history.length > 1) history.back(); else replace('home'); };
+
+function topBar(title, opts = {}) {
+  const b = opts.home ? '' : '<button class="ib" onclick="back()" aria-label="חזרה">→</button>';
+  const right = opts.action || '';
+  $('topbar').innerHTML = '<div class="top">' + b + '<h1>' + esc(title) + '</h1>' + right + '</div>';
+}
+
+function render() {
+  const {parts, q} = parseHash();
+  const r = parts[0];
+  window.scrollTo(0, 0);
+  try {
+    if (r === 'new') return vPatientForm(null);
+    if (r === 'patients') return vPatients();
+    if (r === 'p') {
+      const p = P(parts[1]); if (!p) return replace('patients');
+      if (parts[2] === 'edit') return vPatientForm(p);
+      if (parts[2] === 'info') return vPatientInfo(p);
+      if (parts[2] === 'history') return vHistory(p);
+      return vFolder(p);
+    }
+    if (r === 's') {
+      const s = DB.sessions.find(x => x.id === parts[1]); if (!s) return back();
+      if (parts[2] === 'edit') return vSummaryForm(P(s.pid), s, null);
+      return vSession(s);
+    }
+    if (r === 'summary') { const p = P(parts[1]); if (!p) return back(); return vSummaryForm(p, null, q.appt ? DB.appointments.find(a => a.id === q.appt) : null); }
+    if (r === 'cal') return vCalendar(q);
+    if (r === 'book') return vBook(q);
+    if (r === 'appt') { const a = DB.appointments.find(x => x.id === parts[1]); if (!a) return back(); return vAppt(a); }
+    if (r === 'receipts') return vReceiptYears();
+    if (r === 'year') return vYear(Number(parts[1]));
+    if (r === 'r') { const rc = DB.receipts.find(x => x.id === parts[1]); if (!rc) return back(); return vReceipt(rc); }
+    if (r === 'settings') return vSettings();
+    if (r === 'backup') return vBackup();
+    return vHome();
+  } catch (e) {
+    console.error(e);
+    $('app').innerHTML = '<div class="card">אירעה שגיאה: ' + esc(e.message) + '</div>';
+  }
+}
+window.addEventListener('hashchange', render);
+
+/* ================= views ================= */
+function vHome() {
+  topBar('הקליניקה שלי', {home: true, action: '<button class="ib" onclick="go(\'settings\')" aria-label="הגדרות">⚙</button>'});
+  const t = todayIso();
+  const today = activeAppts().filter(a => a.date === t).sort((a, b) => a.time.localeCompare(b.time));
+  const week = activeAppts().filter(a => a.status === 'scheduled' && a.date > t && a.date <= addDays(t, 7)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  let h = '';
+  const daysSince = DB.meta.lastExport ? (Date.now() - DB.meta.lastExport) / 864e5 : 999;
+  if (DB.patients.length && daysSince > 7) {
+    h += '<div class="banner">💾 <div>' + (DB.meta.lastExport ? 'הגיבוי החיצוני האחרון לפני ' + Math.floor(daysSince) + ' ימים' : 'עדיין לא נשמר גיבוי חיצוני') + '</div><button onclick="exportBackup()">גבה עכשיו</button></div>';
+  }
+  h += '<div class="tiles">' +
+    tile('new', '➕', 'קבלת מטופל חדש', 'טופס רישום, אבחון ותוכנית טיפול') +
+    tile('patients', '👥', 'רשימת מטופלים', DB.patients.length + ' מטופלים') +
+    tile('receipts', '🧾', 'ספר קבלות', 'סיכומים שנתיים ודיווח למס הכנסה') +
+    '</div><div class="tiles2">' +
+    '<button class="tile" onclick="go(\'cal\')"><span class="ic">📅</span>יומן פגישות</button>' +
+    '<button class="tile" onclick="go(\'backup\')"><span class="ic">💾</span>גיבוי ושחזור</button></div>';
+  h += '<div class="card"><h2>היום · ' + dayName(t) + ' ' + fmtD(t) + '</h2>';
+  if (!today.length) h += '<div class="muted">אין מפגשים היום</div>';
+  else h += '<div class="list" style="margin:0">' + today.map(apptRow).join('') + '</div>';
+  h += '</div>';
+  if (week.length) {
+    h += '<div class="card"><h2>השבוע הקרוב</h2><div class="list" style="margin:0">' + week.map(apptRow).join('') + '</div></div>';
+  }
+  $('app').innerHTML = h;
+}
+function tile(h, ic, t, s) { return '<button class="tile" onclick="go(\'' + h + '\')"><span class="ic">' + ic + '</span><div>' + t + '<small>' + esc(s) + '</small></div></button>'; }
+function apptRow(a) {
+  const p = P(a.pid) || {name: '?'};
+  const rem = lastReminder(a.pid);
+  const st = a.status === 'done' ? '<span class="badge ok">סוכם</span>' : '';
+  return '<button class="li" onclick="go(\'appt/' + a.id + '\')"><div class="av">' + esc(a.time) + '</div><div class="grow"><div class="t">' + esc(p.name) + ' ' + st + '</div><div class="s">' +
+    dayName(a.date) + ' ' + fmtD(a.date) + (rem ? ' · 🔔 ' + esc(rem.slice(0, 60)) : '') + '</div></div><span class="chev">‹</span></button>';
+}
+
+/* ---------- patient form ---------- */
+function vPatientForm(p) {
+  const e = p || {intake: todayIso(), price: DB.settings.defaultPrice || ''};
+  topBar(p ? 'עריכת פרטי מטופל' : 'קבלת מטופל חדש');
+  $('app').innerHTML =
+    '<div class="card"><h2>א. פרטים</h2>' +
+    '<label>שם מלא *</label><input id="f_name" value="' + esc(e.name) + '">' +
+    '<div class="row"><div><label>טלפון</label><input id="f_phone" type="tel" value="' + esc(e.phone) + '"></div>' +
+    '<div><label>ת.ז</label><input id="f_idn" inputmode="numeric" value="' + esc(e.idn) + '"></div></div>' +
+    '<label>כתובת מייל (לשליחת קבלות)</label><input id="f_email" type="email" dir="ltr" value="' + esc(e.email) + '">' +
+    '<label>כתובת</label><input id="f_address" value="' + esc(e.address) + '">' +
+    '<div class="row"><div><label>תאריך קבלה לטיפול</label><input id="f_intake" type="date" value="' + esc(e.intake) + '"></div>' +
+    '<div><label>גיל / תאריך לידה</label><input id="f_age" value="' + esc(e.age) + '"></div></div>' +
+    '<h3>תשלום</h3><div class="row"><div><label>מחיר למפגש ₪</label><input id="f_price" type="number" inputmode="decimal" value="' + esc(e.price) + '"></div>' +
+    '<div><label>אמצעי תשלום</label>' + methodSelect('f_method', e.method) + '</div></div>' +
+    '<label>הערות תשלום / הסדר</label><input id="f_payNotes" value="' + esc(e.payNotes) + '"></div>' +
+    '<div class="card"><h2>ב. אבחון</h2><textarea id="f_diagnosis" placeholder="תיאור הפנייה, רקע, אבחון...">' + esc(e.diagnosis) + '</textarea></div>' +
+    '<div class="card"><h2>ג. תוכנית טיפול</h2><textarea id="f_plan" placeholder="מטרות, מספר מפגשים, דגשים...">' + esc(e.plan) + '</textarea>' +
+    '<label>הערות נוספות</label><textarea id="f_notes" style="min-height:70px">' + esc(e.notes) + '</textarea></div>' +
+    '<button class="btn" onclick="savePatient(' + (p ? '\'' + p.id + '\'' : 'null') + ')">💾 שמירה</button>' +
+    (p ? '<button class="btn danger" onclick="delPatient(\'' + p.id + '\')">מחיקת מטופל</button>' : '') + '<div style="height:30px"></div>';
+}
+const METHODS = ['מזומן','העברה בנקאית','ביט','פייבוקס','צ׳ק','כרטיס אשראי'];
+function methodSelect(id, v) { return '<select id="' + id + '">' + METHODS.map(m => '<option' + (m === v ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>'; }
+async function savePatient(id) {
+  const name = val('f_name');
+  if (!name) { toast('יש למלא שם'); $('f_name').focus(); return; }
+  const fields = ['name','phone','idn','email','address','intake','age','price','method','payNotes','diagnosis','plan','notes'];
+  let p = id ? P(id) : null;
+  if (!p) { p = {id: uid(), created: Date.now()}; DB.patients.push(p); }
+  for (const f of fields) p[f] = f === 'diagnosis' || f === 'plan' || f === 'notes' ? $('f_' + f).value : val('f_' + f);
+  p.price = Number(p.price) || 0;
+  await commit();
+  toast('נשמר');
+  if (id) back(); else replace('p/' + p.id);
+}
+async function delPatient(id) {
+  const p = P(id);
+  const n = DB.sessions.filter(s => s.pid === id).length;
+  if (!confirm('למחוק את ' + p.name + '?\n' + (n ? 'יימחקו גם ' + n + ' סיכומי מפגשים ופגישות עתידיות. קבלות שהופקו נשמרות בספר הקבלות.' : ''))) return;
+  if (n && !confirm('בטוח? אי אפשר לבטל.')) return;
+  DB.patients = DB.patients.filter(x => x.id !== id);
+  DB.sessions = DB.sessions.filter(x => x.pid !== id);
+  DB.appointments = DB.appointments.filter(x => x.pid !== id);
+  await commit();
+  toast('נמחק');
+  replace('patients');
+}
+
+/* ---------- patients list ---------- */
+function vPatients() {
+  topBar('רשימת מטופלים');
+  $('app').innerHTML = '<div class="search"><input id="q" placeholder="🔍 חיפוש לפי שם או טלפון" oninput="drawPatients()"></div><div id="plist"></div>' +
+    '<button class="fab" onclick="go(\'new\')" aria-label="מטופל חדש">+</button>';
+  drawPatients();
+}
+function drawPatients() {
+  const q = ($('q') && $('q').value || '').trim();
+  const list = DB.patients.filter(p => !q || (p.name || '').includes(q) || (p.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§'))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
+  $('plist').innerHTML = list.length ? '<div class="list">' + list.map(p => {
+    const n = DB.sessions.filter(s => s.pid === p.id).length, na = nextAppt(p.id);
+    return '<button class="li" onclick="go(\'p/' + p.id + '\')"><div class="av">' + esc(initials(p.name)) + '</div><div class="grow"><div class="t">' + esc(p.name) + '</div><div class="s">' +
+      n + ' מפגשים' + (na ? ' · הבא: ' + fmtD(na.date) + ' ' + na.time : '') + '</div></div><span class="chev">‹</span></button>';
+  }).join('') + '</div>' : '<div class="empty">' + (q ? 'לא נמצאו מטופלים' : 'אין עדיין מטופלים.<br>לחצו על + להוספה') + '</div>';
+}
+
+/* ---------- folder ---------- */
+function vFolder(p) {
+  topBar('תיקיית מטופל');
+  const ss = patientSessions(p.id), na = nextAppt(p.id), rem = lastReminder(p.id);
+  const unpaid = ss.filter(s => !s.paid).length;
+  let h = '<div class="card" style="display:flex;gap:14px;align-items:center"><div class="av" style="width:56px;height:56px;font-size:20px">' + esc(initials(p.name)) + '</div><div style="flex:1"><div style="font-size:21px;font-weight:700">' + esc(p.name) + '</div>' +
+    '<div class="muted" style="font-size:14px">בטיפול מ-' + fmtD(p.intake) + ' · ' + ss.length + ' מפגשים' + (unpaid ? ' · <span style="color:var(--bad)">' + unpaid + ' לא שולמו</span>' : '') + '</div></div>' +
+    (p.phone ? '<a class="ib" style="background:var(--pl);color:var(--p2);text-decoration:none" href="tel:' + esc(p.phone) + '">📞</a>' : '') + '</div>';
+  if (na || rem) {
+    h += '<div class="card">' + (na ? '<div class="kv"><b>📅 המפגש הבא</b><span>' + dayName(na.date) + ' ' + fmtD(na.date) + ' ' + na.time + '</span></div>' : '') +
+      (rem ? '<div class="kv"><b>🔔 תזכורת</b><span class="pre">' + esc(rem) + '</span></div>' : '') + '</div>';
+  }
+  h += '<div class="tiles">' +
+    tile('p/' + p.id + '/info', '📋', 'פרטים / תשלום / אבחון / תוכנית', 'צפייה ועריכה') +
+    tile('p/' + p.id + '/history', '🗂', 'היסטוריית טיפולים', ss.length + ' מפגשים מתועדים') +
+    tile('cal?pid=' + p.id, '📅', 'קביעת טיפול חדש', 'יומן ומשבצות פנויות') +
+    tile('summary/' + p.id + (na && na.date <= todayIso() ? '?appt=' + na.id : ''), '✍️', 'סיכום מפגש חדש', 'תיעוד, תשלום וקבלה') + '</div>';
+  $('app').innerHTML = h;
+}
+
+function vPatientInfo(p) {
+  topBar(p.name, {action: '<button class="ib" onclick="go(\'p/' + p.id + '/edit\')" aria-label="עריכה">✎</button>'});
+  const kv = (k, v) => v ? '<div class="kv"><b>' + k + '</b><span>' + v + '</span></div>' : '';
+  $('app').innerHTML =
+    '<div class="card"><h2>פרטים</h2>' + kv('שם', esc(p.name)) + kv('טלפון', p.phone ? '<a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + '</a>' : '') +
+    kv('מייל', esc(p.email)) + kv('ת.ז', esc(p.idn)) + kv('כתובת', esc(p.address)) + kv('גיל / ת. לידה', esc(p.age)) + kv('תאריך קבלה', fmtD(p.intake)) + '</div>' +
+    '<div class="card"><h2>תשלום</h2>' + kv('מחיר למפגש', p.price ? money(p.price) : '') + kv('אמצעי תשלום', esc(p.method)) + kv('הערות', esc(p.payNotes)) +
+    '<div class="kv"><b>יתרה לא משולמת</b><span>' + money(patientSessions(p.id).filter(s => !s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0)) + '</span></div></div>' +
+    '<div class="card"><h2>אבחון</h2><div class="pre">' + (esc(p.diagnosis) || '<span class="muted">—</span>') + '</div></div>' +
+    '<div class="card"><h2>תוכנית טיפול</h2><div class="pre">' + (esc(p.plan) || '<span class="muted">—</span>') + '</div></div>' +
+    (p.notes ? '<div class="card"><h2>הערות</h2><div class="pre">' + esc(p.notes) + '</div></div>' : '') +
+    '<button class="btn sec" onclick="go(\'p/' + p.id + '/edit\')">✎ עריכה</button>';
+}
+
+/* ---------- history ---------- */
+function vHistory(p) {
+  topBar('היסטוריית טיפולים');
+  const ss = patientSessions(p.id);
+  const fut = activeAppts().filter(a => a.pid === p.id && a.status === 'scheduled' && a.date >= todayIso()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  let h = '<div class="card"><div style="font-size:20px;font-weight:700">' + esc(p.name) + '</div><div class="muted">תאריך קבלה לטיפול: ' + fmtD(p.intake) + '</div></div>';
+  h += ss.length ? '<div class="list">' + ss.map((s, i) =>
+    '<button class="li" onclick="go(\'s/' + s.id + '\')"><div class="av">' + (i + 1) + '</div><div class="grow"><div class="t">מפגש מס׳ ' + (i + 1) + '</div><div class="s">יום ' + dayName(s.date) + ' · ' + fmtD(s.date) + (s.time ? ' · ' + s.time : '') + '</div></div>' +
+    (s.paid ? '<span class="badge ok">שולם</span>' : '<span class="badge bad">לא שולם</span>') + '<span class="chev">‹</span></button>').reverse().join('') + '</div>'
+    : '<div class="empty">אין עדיין מפגשים מתועדים</div>';
+  if (fut.length) h += '<div class="card"><h2>מפגשים מתוכננים</h2><div class="list" style="margin:0">' + fut.map(apptRow).join('') + '</div></div>';
+  h += '<button class="btn" onclick="go(\'summary/' + p.id + '\')">✍️ סיכום מפגש חדש</button>';
+  $('app').innerHTML = h;
+}
+
+/* ---------- session view ---------- */
+function vSession(s) {
+  const p = P(s.pid) || {name: '?'};
+  const no = sessionNo(s);
+  const rc = DB.receipts.find(r => r.sid === s.id && !r.cancelled);
+  topBar('מפגש מס׳ ' + no, {action: '<button class="ib" onclick="go(\'s/' + s.id + '/edit\')" aria-label="עריכה">✎</button>'});
+  const kv = (k, v) => '<div class="kv"><b>' + k + '</b><span>' + v + '</span></div>';
+  $('app').innerHTML =
+    '<div class="card"><h2>א. פרטי מפגש</h2>' + kv('מטופל', esc(p.name)) + kv('מפגש', 'מס׳ ' + no) + kv('תאריך', 'יום ' + dayName(s.date) + ' ' + fmtD(s.date) + (s.time ? ' · ' + s.time : '')) +
+    (s.duration ? kv('משך', s.duration + ' דק׳') : '') + (s.mode ? kv('אופן', esc(s.mode)) : '') + '</div>' +
+    '<div class="card"><h2>ב–ג. תשלום וקבלה</h2>' + kv('תשלום', s.paid ? '<span class="badge ok">שולם ' + money(s.amount) + '</span>' : '<span class="badge bad">לא שולם' + (s.amount ? ' · ' + money(s.amount) : '') + '</span>') +
+    (s.paid ? kv('אמצעי', esc(s.method)) : '') + kv('קבלה', rc ? '<span class="badge ' + (s.receiptSent ? 'ok' : 'warn') + '">מס׳ ' + rc.no + (s.receiptSent ? ' · נשלחה' : ' · לא נשלחה') + '</span>' : '<span class="badge warn">לא הופקה</span>') + '</div>' +
+    '<div class="card"><h2>ד. סיכום מפגש</h2><div class="pre">' + (esc(s.summary) || '<span class="muted">—</span>') + '</div></div>' +
+    '<div class="card"><h2>ה. המלצות למטופל</h2><div class="pre">' + (esc(s.recs) || '<span class="muted">—</span>') + '</div></div>' +
+    '<div class="card"><h2>ו. תזכורת עבורי למפגש הבא</h2><div class="pre">' + (esc(s.reminder) || '<span class="muted">—</span>') + '</div></div>' +
+    '<button class="btn" onclick="sendSummary(\'' + s.id + '\')">📧 שליחת הסיכום למייל המטופל</button>' +
+    (rc ? '<button class="btn sec" onclick="go(\'r/' + rc.id + '\')">🧾 קבלה מס׳ ' + rc.no + '</button>'
+        : '<button class="btn sec" onclick="issueReceipt(\'' + s.id + '\')">🧾 הפקת קבלה ושליחה</button>') +
+    '<button class="btn out" onclick="go(\'s/' + s.id + '/edit\')">✎ עריכת הסיכום</button>' +
+    '<button class="btn danger" onclick="delSession(\'' + s.id + '\')">מחיקת מפגש</button><div style="height:24px"></div>';
+}
+async function delSession(id) {
+  const s = DB.sessions.find(x => x.id === id);
+  if (!confirm('למחוק את סיכום המפגש?')) return;
+  DB.sessions = DB.sessions.filter(x => x.id !== id);
+  DB.appointments.forEach(a => { if (a.sid === id) { a.sid = null; a.status = 'scheduled'; } });
+  await commit(); toast('נמחק'); replace('p/' + s.pid + '/history');
+}
+
+/* ---------- summary form ---------- */
+let FORM = {};
+function vSummaryForm(p, s, appt) {
+  if (!p) return back();
+  const isNew = !s;
+  const no = s ? sessionNo(s) : patientSessions(p.id).length + 1;
+  const e = s || {
+    date: appt ? appt.date : todayIso(), time: appt ? appt.time : pad(new Date().getHours()) + ':00', duration: appt ? appt.duration : DB.settings.slot,
+    mode: 'פרונטלי', paid: false, amount: p.price || DB.settings.defaultPrice || '', method: p.method || 'מזומן', receiptSent: false
+  };
+  FORM = {paid: !!e.paid, receiptSent: !!e.receiptSent};
+  topBar(isNew ? 'סיכום מפגש חדש' : 'עריכת סיכום');
+  $('app').innerHTML =
+    '<div class="card"><h2>א. פרטי מפגש</h2><div class="muted">' + esc(p.name) + ' · מפגש מס׳ ' + no + '</div>' +
+    '<div class="row"><div><label>תאריך</label><input id="s_date" type="date" value="' + esc(e.date) + '"></div><div><label>שעה</label><input id="s_time" type="time" value="' + esc(e.time) + '"></div></div>' +
+    '<div class="row"><div><label>משך (דק׳)</label><input id="s_duration" type="number" value="' + esc(e.duration) + '"></div><div><label>אופן</label><select id="s_mode">' +
+    ['פרונטלי','זום','טלפוני','בבית המטופל'].map(m => '<option' + (m === e.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></div></div></div>' +
+    '<div class="card"><h2>ב. תשלום</h2><div class="toggle"><button id="tp_y" class="y" onclick="setT(\'paid\',true)">✓ שולם</button><button id="tp_n" class="n" onclick="setT(\'paid\',false)">✗ לא שולם</button></div>' +
+    '<div class="row"><div><label>סכום ₪</label><input id="s_amount" type="number" inputmode="decimal" value="' + esc(e.amount) + '"></div><div><label>אמצעי תשלום</label>' + methodSelect('s_method', e.method) + '</div></div>' +
+    '<h3>ג. קבלה</h3><div class="toggle"><button id="tr_y" class="y" onclick="setT(\'receiptSent\',true)">נשלחה קבלה</button><button id="tr_n" class="n" onclick="setT(\'receiptSent\',false)">לא נשלחה</button></div></div>' +
+    '<div class="card"><h2>ד. סיכום מפגש</h2><textarea id="s_summary" style="min-height:160px">' + esc(e.summary) + '</textarea></div>' +
+    '<div class="card"><h2>ה. המלצות למטופל</h2><textarea id="s_recs">' + esc(e.recs) + '</textarea></div>' +
+    '<div class="card"><h2>ו. תזכורת עבורי למפגש הבא</h2><textarea id="s_reminder" style="min-height:70px" placeholder="יוצג לפני המפגש הבא">' + esc(e.reminder) + '</textarea></div>' +
+    '<button class="btn" onclick="saveSummary(\'' + p.id + '\',' + (s ? '\'' + s.id + '\'' : 'null') + ',' + (appt ? '\'' + appt.id + '\'' : 'null') + ',null)">💾 שמירה</button>' +
+    '<button class="btn sec" onclick="saveSummary(\'' + p.id + '\',' + (s ? '\'' + s.id + '\'' : 'null') + ',' + (appt ? '\'' + appt.id + '\'' : 'null') + ',\'mail\')">📧 ז. שמירה ושליחת הסיכום למייל המטופל</button>' +
+    '<button class="btn sec" onclick="saveSummary(\'' + p.id + '\',' + (s ? '\'' + s.id + '\'' : 'null') + ',' + (appt ? '\'' + appt.id + '\'' : 'null') + ',\'receipt\')">🧾 ח. שמירה והפקת קבלה (למייל ולספר)</button><div style="height:30px"></div>';
+  drawT();
+}
+function setT(k, v) { FORM[k] = v; drawT(); }
+function drawT() {
+  $('tp_y').classList.toggle('on', FORM.paid); $('tp_n').classList.toggle('on', !FORM.paid);
+  $('tr_y').classList.toggle('on', FORM.receiptSent); $('tr_n').classList.toggle('on', !FORM.receiptSent);
+}
+async function saveSummary(pid, sid, apptId, then) {
+  if (!val('s_date')) { toast('יש לבחור תאריך'); return; }
+  let s = sid ? DB.sessions.find(x => x.id === sid) : null;
+  if (!s) { s = {id: uid(), pid, created: Date.now()}; DB.sessions.push(s); }
+  Object.assign(s, {
+    date: val('s_date'), time: val('s_time'), duration: Number(val('s_duration')) || 0, mode: val('s_mode'),
+    paid: FORM.paid, amount: Number(val('s_amount')) || 0, method: val('s_method'), receiptSent: FORM.receiptSent,
+    summary: $('s_summary').value, recs: $('s_recs').value, reminder: $('s_reminder').value
+  });
+  if (apptId) { const a = DB.appointments.find(x => x.id === apptId); if (a) { a.status = 'done'; a.sid = s.id; } }
+  else if (!sid) {
+    const a = DB.appointments.find(x => x.pid === pid && x.date === s.date && x.status === 'scheduled' && Math.abs(tmin(x.time) - tmin(s.time)) <= 90);
+    if (a) { a.status = 'done'; a.sid = s.id; }
+  }
+  await commit();
+  toast('הסיכום נשמר');
+  replace('s/' + s.id);
+  if (then === 'mail') setTimeout(() => sendSummary(s.id), 150);
+  if (then === 'receipt') setTimeout(() => issueReceipt(s.id), 150);
+}
+
+/* ---------- calendar ---------- */
+let CAL = {mode: 'week', anchor: null, sel: null};
+function vCalendar(q) {
+  const p = q.pid ? P(q.pid) : null;
+  topBar(p ? 'קביעת טיפול · ' + p.name : 'יומן פגישות');
+  if (!CAL.anchor) CAL.anchor = todayIso();
+  CAL.pid = q.pid || '';
+  drawCal();
+}
+function calNav(d) {
+  if (CAL.mode === 'week') CAL.anchor = addDays(CAL.anchor, 7 * d);
+  else { const x = toDate(CAL.anchor); x.setDate(1); x.setMonth(x.getMonth() + d); CAL.anchor = iso(x); CAL.sel = null; }
+  drawCal();
+}
+function setCalMode(m) { CAL.mode = m; CAL.sel = null; drawCal(); }
+function daySlots(ds) {
+  const st = DB.settings, items = [];
+  const appts = activeAppts().filter(a => a.date === ds);
+  appts.forEach(a => items.push({t: tmin(a.time), a}));
+  const isWork = st.workDays.includes(toDate(ds).getDay());
+  if (isWork) {
+    const slot = Number(st.slot) || 60;
+    for (let m = tmin(st.startHour); m + slot <= tmin(st.endHour); m += slot) {
+      const busy = appts.some(a => { const s = tmin(a.time), e = s + (Number(a.duration) || slot); return m < e && s < m + slot; });
+      if (!busy) items.push({t: m, free: true});
+    }
+  }
+  items.sort((x, y) => x.t - y.t);
+  return {items, isWork};
+}
+function slotHtml(ds, it) {
+  const past = ds < todayIso() || (ds === todayIso() && it.t < nowMin());
+  if (it.free) return '<button class="slot' + (past ? ' past' : '') + '" onclick="go(\'book?date=' + ds + '&time=' + mint(it.t) + (CAL.pid ? '&pid=' + CAL.pid : '') + '\')">' + mint(it.t) + '<br><small>פנוי</small></button>';
+  const p = P(it.a.pid) || {name: '?'};
+  return '<button class="slot bk' + (it.a.status === 'done' ? ' done' : '') + '" onclick="go(\'appt/' + it.a.id + '\')"><span>' + esc(it.a.time) + ' · ' + esc(p.name) + '</span><span>' + (it.a.status === 'done' ? '✓' : '‹') + '</span></button>';
+}
+function drawCal() {
+  let h = '<div class="seg"><button class="' + (CAL.mode === 'week' ? 'on' : '') + '" onclick="setCalMode(\'week\')">השבוע</button><button class="' + (CAL.mode === 'month' ? 'on' : '') + '" onclick="setCalMode(\'month\')">החודש</button></div>';
+  const t = todayIso();
+  if (CAL.mode === 'week') {
+    const a = toDate(CAL.anchor); const start = addDays(CAL.anchor, -a.getDay());
+    h += '<div class="nav"><button onclick="calNav(-1)">→</button><div class="lbl">' + fmtD(start) + ' – ' + fmtD(addDays(start, 6)) + '</div><button onclick="calNav(1)">←</button></div>';
+    for (let i = 0; i < 7; i++) {
+      const ds = addDays(start, i), r0 = daySlots(ds), isWork = r0.isWork, items = ds < t ? r0.items.filter(x => !x.free) : r0.items;
+      if (!isWork && !items.length) continue;
+      h += '<div class="card day"><div class="dayh' + (ds === t ? ' today' : '') + '"><span>יום ' + DAYS[i] + ' ' + fmtD(ds) + '</span><span class="badge">' + items.filter(x => !x.free).length + ' נקבעו</span></div>' +
+        (items.length ? '<div class="slots">' + items.map(it => slotHtml(ds, it)).join('') + '</div>' : '<div class="muted">אין משבצות</div>') + '</div>';
+    }
+  } else {
+    const a = toDate(CAL.anchor); const first = new Date(a.getFullYear(), a.getMonth(), 1, 12);
+    const label = first.toLocaleDateString('he-IL', {month: 'long', year: 'numeric'});
+    h += '<div class="nav"><button onclick="calNav(-1)">→</button><div class="lbl">' + label + '</div><button onclick="calNav(1)">←</button></div>';
+    h += '<div class="card" style="padding:10px"><div class="mgrid">' + ['א','ב','ג','ד','ה','ו','ש'].map(d => '<div class="mh">' + d + '</div>').join('');
+    for (let i = 0; i < first.getDay(); i++) h += '<div class="mc o"></div>';
+    const dim = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate();
+    for (let d = 1; d <= dim; d++) {
+      const ds = iso(new Date(a.getFullYear(), a.getMonth(), d, 12));
+      const {items} = daySlots(ds);
+      const bk = items.filter(x => !x.free).length;
+      const fr = items.filter(x => x.free && !(ds < t || (ds === t && x.t < nowMin()))).length;
+      h += '<button class="mc' + (ds === t ? ' t' : '') + (ds === CAL.sel ? ' sel' : '') + '" onclick="CAL.sel=\'' + ds + '\';drawCal()">' + d +
+        (bk ? '<span class="d1">' + bk + '</span>' : '') + (fr ? '<span class="d2">' + fr + ' פנוי</span>' : '') + '</button>';
+    }
+    h += '</div></div>';
+    if (CAL.sel) {
+      const {items} = daySlots(CAL.sel);
+      h += '<div class="card day"><div class="dayh"><span>יום ' + dayName(CAL.sel) + ' ' + fmtD(CAL.sel) + '</span></div>' +
+        (items.length ? '<div class="slots">' + items.map(it => slotHtml(CAL.sel, it)).join('') + '</div>' : '<div class="muted">יום לא פעיל</div>') +
+        '<button class="btn out" onclick="go(\'book?date=' + CAL.sel + (CAL.pid ? '&pid=' + CAL.pid : '') + '\')">+ קביעה בשעה אחרת</button></div>';
+    } else h += '<div class="muted center">בחרו יום לצפייה במשבצות</div>';
+  }
+  h += '<div class="muted center" style="font-size:13px;margin:10px 0 30px">שעות עבודה ומשך מפגש נקבעים ב<a href="#settings">הגדרות</a></div>';
+  $('app').innerHTML = h;
+}
+
+/* ---------- booking ---------- */
+function vBook(q) {
+  topBar('רישום מפגש');
+  const pats = DB.patients.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
+  if (!pats.length) { $('app').innerHTML = '<div class="empty">אין מטופלים עדיין</div><button class="btn" onclick="go(\'new\')">קבלת מטופל חדש</button>'; return; }
+  $('app').innerHTML = '<div class="card"><h2>פרטי המפגש</h2><label>מטופל</label><select id="b_pid">' +
+    pats.map(p => '<option value="' + p.id + '"' + (p.id === q.pid ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' +
+    '<div class="row"><div><label>תאריך</label><input id="b_date" type="date" value="' + esc(q.date || todayIso()) + '"></div><div><label>שעה</label><input id="b_time" type="time" value="' + esc(q.time || DB.settings.startHour) + '"></div></div>' +
+    '<div class="row"><div><label>משך (דק׳)</label><input id="b_duration" type="number" value="' + (DB.settings.slot || 60) + '"></div><div><label>אופן</label><select id="b_mode"><option>פרונטלי</option><option>זום</option><option>טלפוני</option><option>בבית המטופל</option></select></div></div>' +
+    '<label>הערה</label><input id="b_note"></div>' +
+    '<button class="btn" onclick="saveBook()">📅 רישום ביומן</button>';
+}
+async function saveBook() {
+  const a = {id: uid(), pid: val('b_pid'), date: val('b_date'), time: val('b_time'), duration: Number(val('b_duration')) || 60, mode: val('b_mode'), note: val('b_note'), status: 'scheduled', created: Date.now()};
+  if (!a.date || !a.time) { toast('יש לבחור תאריך ושעה'); return; }
+  const clash = activeAppts().find(x => x.date === a.date && tmin(a.time) < tmin(x.time) + (+x.duration || 60) && tmin(x.time) < tmin(a.time) + a.duration);
+  if (clash && !confirm('יש כבר מפגש בשעה זו (' + ((P(clash.pid) || {}).name || '') + ' ' + clash.time + '). לרשום בכל זאת?')) return;
+  DB.appointments.push(a);
+  await commit();
+  toast('נרשם ביומן · ' + dayName(a.date) + ' ' + fmtD(a.date) + ' ' + a.time);
+  CAL.anchor = a.date;
+  back();
+}
+function vAppt(a) {
+  const p = P(a.pid) || {name: '?'};
+  topBar('מפגש מתוכנן');
+  const rem = lastReminder(a.pid);
+  $('app').innerHTML = '<div class="card"><h2>' + esc(p.name) + '</h2>' +
+    '<div class="kv"><b>מועד</b><span>יום ' + dayName(a.date) + ' ' + fmtD(a.date) + ' · ' + a.time + '</span></div><div class="kv"><b>משך</b><span>' + a.duration + ' דק׳</span></div>' +
+    (a.mode ? '<div class="kv"><b>אופן</b><span>' + esc(a.mode) + '</span></div>' : '') + (a.note ? '<div class="kv"><b>הערה</b><span>' + esc(a.note) + '</span></div>' : '') +
+    '<div class="kv"><b>סטטוס</b><span>' + (a.status === 'done' ? '<span class="badge ok">סוכם</span>' : '<span class="badge">מתוכנן</span>') + '</span></div></div>' +
+    (rem ? '<div class="card"><h2>🔔 תזכורת מהמפגש הקודם</h2><div class="pre">' + esc(rem) + '</div></div>' : '') +
+    (a.status === 'done' && a.sid ? '<button class="btn" onclick="go(\'s/' + a.sid + '\')">צפייה בסיכום</button>' : '<button class="btn" onclick="go(\'summary/' + a.pid + '?appt=' + a.id + '\')">✍️ סיכום מפגש</button>') +
+    '<button class="btn sec" onclick="go(\'p/' + a.pid + '\')">תיקיית מטופל</button>' +
+    (p.phone ? '<a class="btn out" style="text-decoration:none" href="tel:' + esc(p.phone) + '">📞 התקשרות</a>' : '') +
+    (a.status !== 'done' ? '<button class="btn danger" onclick="cancelAppt(\'' + a.id + '\')">ביטול המפגש</button>' : '');
+}
+async function cancelAppt(id) {
+  if (!confirm('לבטל את המפגש?')) return;
+  const a = DB.appointments.find(x => x.id === id); a.status = 'cancelled';
+  await commit(); toast('בוטל'); back();
+}
+
+/* ---------- receipts ---------- */
+function receiptBusinessOk() {
+  const s = DB.settings;
+  if (!s.businessName && !s.therapist) { alert('לפני הפקת קבלה יש למלא את פרטי העסק בהגדרות (שם, מספר עוסק).'); go('settings'); return false; }
+  return true;
+}
+async function issueReceipt(sid) {
+  const s = DB.sessions.find(x => x.id === sid); if (!s) return;
+  const p = P(s.pid) || {};
+  if (!receiptBusinessOk()) return;
+  if (!s.amount) { toast('אין סכום במפגש'); go('s/' + sid + '/edit'); return; }
+  if (!s.paid) { if (!confirm('המפגש מסומן כ״לא שולם״. לסמן כשולם ולהפיק קבלה?')) return; s.paid = true; }
+  const exist = DB.receipts.find(r => r.sid === sid && !r.cancelled);
+  if (exist) { go('r/' + exist.id); return; }
+  const maxNo = DB.receipts.reduce((m, r) => Math.max(m, r.no), 0);
+  const no = Math.max(maxNo + 1, Number(DB.settings.receiptStart) || 1);
+  const r = {id: uid(), no, date: todayIso(), sid, pid: s.pid, name: p.name, idn: p.idn || '', email: p.email || '', amount: Number(s.amount), method: s.method,
+    desc: 'מפגש מס׳ ' + sessionNo(s) + ' מתאריך ' + fmtD(s.date), created: Date.now()};
+  DB.receipts.push(r);
+  await commit();
+  toast('קבלה מס׳ ' + no + ' נרשמה בספר הקבלות');
+  render();
+  await sendReceipt(r.id);
+}
+async function sendReceipt(rid) {
+  const r = DB.receipts.find(x => x.id === rid);
+  const pages = receiptPdf(r);
+  const st = DB.settings;
+  const biz = st.businessName || st.therapist;
+  await sendOut({
+    email: true, to: r.email, subject: 'קבלה מס׳ ' + r.no + ' - ' + biz,
+    body: 'שלום ' + r.name + ',\nמצורפת קבלה מס׳ ' + r.no + ' על סך ' + money(r.amount) + '.\nתודה,\n' + (st.therapist || biz),
+    files: [{name: 'קבלה-' + r.no + '.pdf', mime: 'application/pdf', pdfPages: pages}], title: 'שליחת קבלה'
+  });
+  if (r.sid) { const s = DB.sessions.find(x => x.id === r.sid); if (s && !s.receiptSent) { s.receiptSent = true; await commit(); } }
+}
+function vReceipt(r) {
+  topBar('קבלה מס׳ ' + r.no);
+  const kv = (k, v) => '<div class="kv"><b>' + k + '</b><span>' + v + '</span></div>';
+  $('app').innerHTML = '<div class="card">' + (r.cancelled ? '<div class="badge bad" style="margin-bottom:8px">מבוטלת</div>' : '') +
+    kv('מספר', r.no) + kv('תאריך', fmtD(r.date)) + kv('התקבל מאת', esc(r.name)) + (r.idn ? kv('ת.ז', esc(r.idn)) : '') +
+    kv('סכום', money(r.amount)) + kv('אמצעי תשלום', esc(r.method)) + kv('עבור', esc(r.desc)) + (r.email ? kv('מייל', esc(r.email)) : '') + '</div>' +
+    (r.cancelled ? '' : '<button class="btn" onclick="sendReceipt(\'' + r.id + '\')">📧 שליחה / שליחה חוזרת</button>') +
+    (r.sid && DB.sessions.find(s => s.id === r.sid) ? '<button class="btn sec" onclick="go(\'s/' + r.sid + '\')">למפגש</button>' : '') +
+    (r.cancelled ? '' : '<button class="btn danger" onclick="cancelReceipt(\'' + r.id + '\')">ביטול קבלה</button>');
+}
+async function cancelReceipt(id) {
+  if (!confirm('לבטל את הקבלה? היא תישאר בספר כמבוטלת (המספר לא ימוחזר).')) return;
+  const r = DB.receipts.find(x => x.id === id); r.cancelled = true; r.cancelledAt = Date.now();
+  if (r.sid) { const s = DB.sessions.find(x => x.id === r.sid); if (s) s.receiptSent = false; }
+  await commit(); toast('הקבלה בוטלה'); render();
+}
+
+function vReceiptYears() {
+  topBar('ספר קבלות');
+  const ys = new Set([hyNum(todayIso())]);
+  DB.receipts.forEach(r => ys.add(hyNum(r.date)));
+  DB.sessions.forEach(s => ys.add(hyNum(s.date)));
+  const list = [...ys].sort((a, b) => b - a);
+  $('app').innerHTML = '<div class="list">' + list.map(y => {
+    const rs = DB.receipts.filter(r => !r.cancelled && hyNum(r.date) === y);
+    return '<button class="li" onclick="go(\'year/' + y + '\')"><div class="av">📒</div><div class="grow"><div class="t">שנת ' + gem(y) + '</div><div class="s">' + rs.length + ' קבלות · ' + money(rs.reduce((a, r) => a + r.amount, 0)) + '</div></div><span class="chev">‹</span></button>';
+  }).join('') + '</div><div class="muted center" style="font-size:14px">פרטי העסק ותיק מס הכנסה נערכים ב<a href="#settings">הגדרות</a></div>';
+}
+function vYear(y) {
+  topBar('סיכום לשנת ' + gem(y));
+  const ss = DB.sessions.filter(s => hyNum(s.date) === y).sort((a, b) => a.date.localeCompare(b.date));
+  const rs = DB.receipts.filter(r => hyNum(r.date) === y).sort((a, b) => a.no - b.no);
+  const live = rs.filter(r => !r.cancelled);
+  const clients = new Set(ss.map(s => s.pid)).size;
+  const newc = DB.patients.filter(p => p.intake && hyNum(p.intake) === y).length;
+  const income = live.reduce((a, r) => a + r.amount, 0);
+  const unpaid = ss.filter(s => !s.paid).reduce((a, s) => a + (Number(s.amount) || 0), 0);
+  const months = {};
+  const touch = (d) => { const k = hMonth(d); if (!months[k]) months[k] = {first: d, sess: 0, inc: 0}; if (d < months[k].first) months[k].first = d; return months[k]; };
+  ss.forEach(s => touch(s.date).sess++);
+  live.forEach(r => touch(r.date).inc += r.amount);
+  const mrows = Object.entries(months).sort((a, b) => a[1].first.localeCompare(b[1].first));
+  const st = DB.settings;
+  let h = '<div class="card"><h2>א. מצב לקוחות</h2><div class="stat"><div><b>' + clients + '</b><span>לקוחות פעילים</span></div><div><b>' + newc + '</b><span>לקוחות חדשים</span></div>' +
+    '<div><b>' + ss.length + '</b><span>מפגשים בשנה</span></div><div><b>' + (mrows.length ? (ss.length / mrows.length).toFixed(1) : 0) + '</b><span>ממוצע מפגשים לחודש</span></div></div></div>';
+  h += '<div class="card"><h2>ב. מצב פיננסי</h2><div class="stat"><div><b>' + money(income) + '</b><span>הכנסות השנה</span></div><div><b>' + money(unpaid) + '</b><span>טרם שולם</span></div></div>' +
+    '<h3>לפי חודש</h3>' + (mrows.length ? '<table class="tbl"><tr><th>חודש</th><th>מפגשים</th><th>הכנסות</th></tr>' + mrows.map(([k, v]) => '<tr><td>' + k + '</td><td>' + v.sess + '</td><td>' + money(v.inc) + '</td></tr>').join('') +
+    '<tr><td><b>סה״כ</b></td><td><b>' + ss.length + '</b></td><td><b>' + money(income) + '</b></td></tr></table>' : '<div class="muted">אין נתונים</div>') + '</div>';
+  h += '<div class="card"><h2>ספר קבלות – לדיווח למס הכנסה</h2><h3>א. פרטי התיק</h3>' +
+    [['שם העסק', st.businessName], ['שם', st.therapist], ['סוג עוסק', st.dealerType], ['מספר עוסק / ת.ז', st.dealerNo], ['פקיד שומה', st.taxOffice], ['מספר תיק', st.taxFile], ['כתובת', st.address]]
+      .map(([k, v]) => '<div class="kv"><b>' + k + '</b><span>' + (esc(v) || '<span class="muted">—</span>') + '</span></div>').join('') +
+    '<h3>ב. מפרט הקבלות (' + live.length + ')</h3>' + (rs.length ? '<table class="tbl"><tr><th>מס׳</th><th>תאריך</th><th>שם</th><th>סכום</th></tr>' +
+      rs.map(r => '<tr class="' + (r.cancelled ? 'cx' : '') + '" onclick="go(\'r/' + r.id + '\')"><td>' + r.no + '</td><td>' + fmtD(r.date) + '</td><td>' + esc(r.name) + '</td><td>' + money(r.amount) + '</td></tr>').join('') +
+      '<tr><td colspan="3"><b>סה״כ</b></td><td><b>' + money(income) + '</b></td></tr></table>' : '<div class="muted">אין קבלות בשנה זו</div>') + '</div>' +
+    '<button class="btn" onclick="exportBook(' + y + ',\'pdf\')">📄 ספר קבלות PDF – שליחה לרו״ח / שמירה</button>' +
+    '<button class="btn sec" onclick="exportBook(' + y + ',\'csv\')">📊 ייצוא לאקסל (CSV)</button><div style="height:30px"></div>';
+  $('app').innerHTML = h;
+}
+async function exportBook(y, kind) {
+  const rs = DB.receipts.filter(r => hyNum(r.date) === y).sort((a, b) => a.no - b.no);
+  const st = DB.settings, name = 'ספר-קבלות-' + gem(y).replace(/[״׳]/g, '');
+  if (kind === 'csv') {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['מספר','תאריך','שם','ת.ז','סכום','אמצעי תשלום','עבור','סטטוס']].concat(rs.map(r => [r.no, fmtD(r.date), r.name, r.idn, r.amount, r.method, r.desc, r.cancelled ? 'מבוטלת' : 'תקפה']));
+    await sendOut({title: 'ייצוא ספר קבלות', subject: 'ספר קבלות ' + gem(y), files: [{name: name + '.csv', mime: 'text/csv', text: '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')}]});
+    return;
+  }
+  const live = rs.filter(r => !r.cancelled);
+  const pages = renderDoc({
+    title: 'ספר קבלות – שנת ' + gem(y),
+    blocks: [
+      {type: 'kv', rows: [['שם העסק', st.businessName], ['שם', st.therapist], ['סוג עוסק', st.dealerType], ['מספר עוסק / ת.ז', st.dealerNo], ['פקיד שומה', st.taxOffice], ['מספר תיק', st.taxFile], ['כתובת', st.address]].filter(r => r[1])},
+      {type: 'h', text: 'מפרט הקבלות'},
+      {type: 'table', cols: [['מס׳', .1], ['תאריך', .16], ['שם', .3], ['אמצעי', .2], ['סכום', .24]],
+        rows: rs.map(r => [String(r.no), fmtD(r.date), r.name + (r.cancelled ? ' (מבוטלת)' : ''), r.method, money(r.amount)])},
+      {type: 'total', text: 'סה״כ ' + live.length + ' קבלות: ' + money(live.reduce((a, r) => a + r.amount, 0))},
+      {type: 'p', text: 'הופק בתאריך ' + fmtD(todayIso())}
+    ]
+  });
+  await sendOut({title: 'שליחת ספר קבלות', subject: 'ספר קבלות ' + gem(y) + ' - ' + (st.businessName || st.therapist), files: [{name: name + '.pdf', mime: 'application/pdf', pdfPages: pages}]});
+}
+
+/* ---------- summary mail ---------- */
+async function sendSummary(sid) {
+  const s = DB.sessions.find(x => x.id === sid), p = P(s.pid) || {};
+  const st = DB.settings;
+  if (!p.email && !confirm('למטופל אין כתובת מייל. לשלוח בכל זאת (תבחרו נמען ידנית)?')) return;
+  const pages = renderDoc({
+    title: 'סיכום מפגש',
+    blocks: [
+      {type: 'kv', rows: [['מטופל/ת', p.name], ['מפגש', 'מס׳ ' + sessionNo(s)], ['תאריך', 'יום ' + dayName(s.date) + ' ' + fmtD(s.date)]]},
+      {type: 'h', text: 'סיכום המפגש'}, {type: 'p', text: s.summary || '—'},
+      {type: 'h', text: 'המלצות'}, {type: 'p', text: s.recs || '—'},
+      {type: 'p', text: '\n' + (st.therapist || st.businessName || '')}
+    ]
+  });
+  await sendOut({
+    email: true, to: p.email, subject: 'סיכום מפגש ' + fmtD(s.date),
+    body: 'שלום ' + (p.name || '') + ',\nמצורף סיכום המפגש מתאריך ' + fmtD(s.date) + '.\n\n' + (s.recs ? 'המלצות:\n' + s.recs + '\n\n' : '') + (st.therapist || st.businessName || ''),
+    files: [{name: 'סיכום-מפגש-' + s.date + '.pdf', mime: 'application/pdf', pdfPages: pages}], title: 'שליחת סיכום'
+  });
+}
+
+/* ================= PDF rendering (canvas → PNG pages → native PDF) ================= */
+function receiptPdf(r) {
+  const st = DB.settings;
+  return renderDoc({
+    title: 'קבלה מס׳ ' + r.no + (r.cancelled ? ' (מבוטלת)' : ''),
+    header: [st.businessName || st.therapist, [st.dealerType, st.dealerNo].filter(Boolean).join(' '), st.address, [st.phone, st.email].filter(Boolean).join(' · ')].filter(Boolean),
+    blocks: [
+      {type: 'kv', rows: [['תאריך', fmtD(r.date)], ['התקבל מאת', r.name + (r.idn ? ' · ת.ז ' + r.idn : '')]]},
+      {type: 'table', cols: [['תיאור', .5], ['אמצעי תשלום', .25], ['סכום', .25]], rows: [[r.desc, r.method, money(r.amount)]]},
+      {type: 'total', text: 'סה״כ שולם: ' + money(r.amount)},
+      {type: 'p', text: (st.dealerType === 'עוסק פטור' ? 'עוסק פטור – לא כולל מע״מ.\n' : '') + 'מקור'},
+      {type: 'p', text: '\n\nחתימה: ____________________   ' + (st.therapist || '')}
+    ]
+  });
+}
+function renderDoc(doc) {
+  const W = 1240, H = 1754, M = 100, CW = W - 2 * M;
+  const pages = [];
+  let c, x, y;
+  const newPage = () => {
+    c = document.createElement('canvas'); c.width = W; c.height = H; x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'top';
+    pages.push(c); y = M;
+    x.fillStyle = '#118A80'; x.fillRect(0, 0, W, 14);
+  };
+  const font = (sz, b) => { x.font = (b ? '700 ' : '400 ') + sz + 'px "Noto Sans Hebrew", Arial, sans-serif'; };
+  const ensure = h => { if (y + h > H - M) newPage(); };
+  const wrap = (text, maxW) => {
+    const out = [];
+    String(text == null ? '' : text).split('\n').forEach(par => {
+      if (!par.trim()) { out.push(''); return; }
+      let line = '';
+      par.split(/\s+/).forEach(w => {
+        const t = line ? line + ' ' + w : w;
+        if (x.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+      });
+      out.push(line);
+    });
+    return out;
+  };
+  const lines = (text, sz, b, color, maxW, right) => {
+    font(sz, b); x.fillStyle = color || '#1d2b2a';
+    wrap(text, maxW || CW).forEach(l => { ensure(sz * 1.55); x.fillText(l, right || W - M, y); y += sz * 1.55; });
+  };
+  newPage();
+  if (doc.header) {
+    doc.header.forEach((l, i) => lines(l, i === 0 ? 40 : 26, i === 0, i === 0 ? '#0d6f67' : '#55615f'));
+    y += 10; x.fillStyle = '#dbe5e4'; x.fillRect(M, y, CW, 3); y += 30;
+  }
+  lines(doc.title, 50, true, '#0d6f67'); y += 20;
+  for (const b of doc.blocks) {
+    if (b.type === 'h') { y += 18; lines(b.text, 34, true, '#0d6f67'); y += 4; }
+    else if (b.type === 'p') { lines(b.text, 28, false); y += 8; }
+    else if (b.type === 'total') { y += 10; lines(b.text, 34, true); y += 10; }
+    else if (b.type === 'kv') {
+      b.rows.forEach(([k, v]) => {
+        font(28, true); const kw = x.measureText(k + ': ').width;
+        ensure(44); x.fillStyle = '#55615f'; x.fillText(k + ':', W - M, y);
+        const yy = y; lines(v, 28, false, '#1d2b2a', CW - kw - 10, W - M - kw - 10); if (y === yy) y += 44;
+      });
+      y += 14;
+    } else if (b.type === 'table') {
+      const rowH = 56, colX = []; let cx = W - M;
+      b.cols.forEach(([, w]) => { colX.push(cx); cx -= w * CW; });
+      const head = () => { ensure(rowH); x.fillStyle = '#e3f4f2'; x.fillRect(M, y, CW, rowH); font(26, true); x.fillStyle = '#0d6f67';
+        b.cols.forEach(([l], i) => x.fillText(l, colX[i] - 12, y + 14)); y += rowH; };
+      head();
+      b.rows.forEach(r => {
+        font(26, false);
+        const cells = r.map((v, i) => wrap(v, b.cols[i][1] * CW - 24));
+        const hh = Math.max(...cells.map(l => l.length)) * 38 + 18;
+        if (y + hh > H - M) { newPage(); head(); }
+        font(26, false); x.fillStyle = '#1d2b2a';
+        cells.forEach((ls, i) => ls.forEach((l, j) => x.fillText(l, colX[i] - 12, y + 10 + j * 38)));
+        y += hh; x.fillStyle = '#dbe5e4'; x.fillRect(M, y - 2, CW, 2);
+      });
+      y += 10;
+    }
+  }
+  pages.forEach((pc, i) => { const cx2 = pc.getContext('2d'); cx2.direction = 'ltr'; cx2.textAlign = 'center'; cx2.font = '22px Arial'; cx2.fillStyle = '#9aa8a6';
+    cx2.fillText((i + 1) + ' / ' + pages.length, W / 2, H - 60); });
+  return pages.map(pc => pc.toDataURL('image/png'));
+}
+
+async function sendOut(o) {
+  if (isNative) {
+    try { await N.send(o); } catch (e) { alert('שליחה נכשלה: ' + (e.message || e)); }
+    return;
+  }
+  // browser fallback (for testing on desktop)
+  (o.files || []).forEach(f => {
+    const a = document.createElement('a'); a.download = f.name;
+    if (f.text) a.href = URL.createObjectURL(new Blob([f.text], {type: f.mime}));
+    else if (f.pdfPages) { a.href = f.pdfPages[0]; a.download = f.name.replace('.pdf', '.png'); }
+    a.click();
+  });
+  toast('הקובץ הורד (מצב דפדפן)');
+}
+
+/* ================= settings ================= */
+function vSettings() {
+  topBar('הגדרות');
+  const s = DB.settings;
+  const inp = (id, l, v, t) => '<label>' + l + '</label><input id="st_' + id + '" ' + (t ? 'type="' + t + '"' : '') + ' value="' + esc(v) + '">';
+  $('app').innerHTML = '<div class="card"><h2>פרטי העסק (מופיעים בקבלות)</h2>' +
+    inp('businessName', 'שם העסק / הקליניקה', s.businessName) + inp('therapist', 'שם המטפל/ת', s.therapist) +
+    '<div class="row"><div><label>סוג עוסק</label><select id="st_dealerType">' + ['עוסק פטור','עוסק מורשה'].map(t => '<option' + (t === s.dealerType ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div><div>' +
+    inp('dealerNo', 'מספר עוסק / ת.ז', s.dealerNo) + '</div></div>' + inp('address', 'כתובת', s.address) +
+    '<div class="row"><div>' + inp('phone', 'טלפון', s.phone, 'tel') + '</div><div>' + inp('email', 'מייל', s.email, 'email') + '</div></div>' +
+    '<h3>תיק מס הכנסה</h3><div class="row"><div>' + inp('taxOffice', 'פקיד שומה', s.taxOffice) + '</div><div>' + inp('taxFile', 'מספר תיק', s.taxFile) + '</div></div>' +
+    '<div class="row"><div>' + inp('receiptStart', 'מספר קבלה ראשון', s.receiptStart, 'number') + '</div><div>' + inp('defaultPrice', 'מחיר ברירת מחדל ₪', s.defaultPrice, 'number') + '</div></div></div>' +
+    '<div class="card"><h2>יומן ושעות עבודה</h2><label>ימי עבודה</label><div class="days">' + DAYS.map((d, i) => '<label><input type="checkbox" class="wd" value="' + i + '"' + (s.workDays.includes(i) ? ' checked' : '') + '>' + d + '</label>').join('') + '</div>' +
+    '<div class="row"><div>' + inp('startHour', 'משעה', s.startHour, 'time') + '</div><div>' + inp('endHour', 'עד שעה', s.endHour, 'time') + '</div></div>' +
+    inp('slot', 'משך מפגש (דקות)', s.slot, 'number') + '</div>' +
+    '<button class="btn" onclick="saveSettings()">💾 שמירה</button>' +
+    '<div class="card" style="margin-top:14px"><h2>גרסה</h2><div id="verline" class="muted">…</div><button class="btn out" onclick="checkUpdate(true)">🔄 בדיקת עדכונים</button></div>';
+  appInfo().then(i => { $('verline') && ($('verline').textContent = 'גרסה ' + i.versionName); });
+}
+async function saveSettings() {
+  const s = DB.settings;
+  ['businessName','therapist','dealerType','dealerNo','address','phone','email','taxOffice','taxFile','startHour','endHour'].forEach(k => s[k] = val('st_' + k));
+  s.receiptStart = Number(val('st_receiptStart')) || 1;
+  s.defaultPrice = Number(val('st_defaultPrice')) || 0;
+  s.slot = Math.max(10, Number(val('st_slot')) || 60);
+  s.workDays = [...document.querySelectorAll('.wd:checked')].map(e => Number(e.value));
+  await commit(); toast('ההגדרות נשמרו'); back();
+}
+
+/* ================= backup ================= */
+async function vBackup() {
+  topBar('גיבוי ושחזור');
+  let info = null;
+  if (isNative) { try { info = await N.backupInfo(); } catch (e) {} }
+  const last = DB.meta.lastExport;
+  $('app').innerHTML =
+    '<div class="card"><h2>🛡 גיבוי אוטומטי</h2><div class="pre muted" style="font-size:15px">כל שינוי נשמר מיד בשלוש שכבות: בזיכרון האפליקציה (עם עותק קודם לשחזור), בתיקייה בטלפון שנשארת גם אם מוחקים את האפליקציה, ובגיבוי של גוגל לחשבון המכשיר.</div>' +
+    (info ? '<div class="kv"><b>תיקייה</b><span dir="ltr">' + esc(info.path) + '</span></div><div class="kv"><b>קבצים</b><span>' + info.count + '</span></div><div class="kv"><b>עודכן</b><span>' + (info.lastModified ? new Date(info.lastModified).toLocaleString('he-IL') : '—') + '</span></div>' : '') + '</div>' +
+    '<div class="card"><h2>☁️ גיבוי חיצוני</h2><div class="muted" style="font-size:15px">שולחים קובץ גיבוי לגוגל דרייב, לוואטסאפ או למייל – מומלץ פעם בשבוע.</div>' +
+    '<div class="kv"><b>גיבוי חיצוני אחרון</b><span>' + (last ? new Date(last).toLocaleString('he-IL') : 'עדיין לא') + '</span></div>' +
+    '<button class="btn" onclick="exportBackup()">📤 יצירת קובץ גיבוי ושליחה</button></div>' +
+    '<div class="card"><h2>♻️ שחזור</h2><div class="muted" style="font-size:15px">בחירת קובץ גיבוי (clinic-*.json) מהטלפון או מהדרייב. הנתונים הנוכחיים יוחלפו.</div>' +
+    '<input type="file" id="rf" accept="application/json,.json,*/*" style="display:none" onchange="restoreFile(this)"><button class="btn sec" onclick="$(\'rf\').click()">📥 שחזור מקובץ</button></div>' +
+    '<div class="card"><div class="stat"><div><b>' + DB.patients.length + '</b><span>מטופלים</span></div><div><b>' + DB.sessions.length + '</b><span>מפגשים</span></div><div><b>' + DB.appointments.filter(a => a.status !== 'cancelled').length + '</b><span>פגישות ביומן</span></div><div><b>' + DB.receipts.length + '</b><span>קבלות</span></div></div></div>';
+}
+async function exportBackup() {
+  const d = new Date(), name = 'clinic-backup-' + iso(d) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+  DB.meta.lastExport = Date.now();
+  await commit();
+  await sendOut({title: 'שמירת גיבוי', subject: 'גיבוי הקליניקה ' + fmtD(iso(d)), files: [{name, mime: 'application/json', text: JSON.stringify(DB)}]});
+  if (parseHash().parts[0] === 'backup' || parseHash().parts[0] === 'home') render();
+}
+function restoreFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!d || !Array.isArray(d.patients) || !d.settings) throw new Error('הקובץ אינו גיבוי של האפליקציה');
+      const msg = 'בקובץ: ' + d.patients.length + ' מטופלים, ' + (d.sessions || []).length + ' מפגשים, ' + (d.receipts || []).length + ' קבלות' +
+        (d.meta && d.meta.updated ? '\nמתאריך ' + new Date(d.meta.updated).toLocaleString('he-IL') : '') + '\n\nלהחליף את הנתונים הנוכחיים?';
+      if (!confirm(msg)) return;
+      DB = normalize(d);
+      await commit();
+      toast('השחזור הושלם');
+      replace('home');
+    } catch (e) { alert('שחזור נכשל: ' + e.message); }
+    inp.value = '';
+  };
+  rd.readAsText(f);
+}
+
+/* ================= updates ================= */
+let _info = null;
+async function appInfo() {
+  if (_info) return _info;
+  if (isNative) { try { _info = await N.appInfo(); } catch (e) {} }
+  return _info || {versionName: 'דפדפן', versionCode: 0};
+}
+async function checkUpdate(manual) {
+  const info = await appInfo();
+  if (!isNative && !manual) return;
+  const last = Number(localStorage.getItem('upd-check') || 0);
+  if (!manual && Date.now() - last < 3 * 3600e3) return;
+  try {
+    const r = await fetch(REPO_API, {headers: {Accept: 'application/vnd.github+json'}, cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rel = await r.json();
+    localStorage.setItem('upd-check', String(Date.now()));
+    const code = Number((String(rel.tag_name || '').match(/(\d+)\s*$/) || [0, 0])[1]);
+    const asset = (rel.assets || []).find(a => /\.apk$/i.test(a.name));
+    if (asset && code > Number(info.versionCode || 0)) showUpdate(rel, asset);
+    else if (manual) toast('האפליקציה מעודכנת (' + info.versionName + ')');
+  } catch (e) {
+    if (manual) toast('לא ניתן לבדוק עדכונים כרגע');
+  }
+}
+function showUpdate(rel, asset) {
+  if ($('upd')) return;
+  const notes = String(rel.body || '').replace(/\r/g, '').trim();
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'upd';
+  ov.innerHTML = '<div class="sheet"><div class="uphero">🌱</div><h2>גרסה חדשה זמינה!</h2><div class="center muted">' + esc(String(rel.tag_name || '').replace(/^v/, 'גרסה ')) + ' · ' + (asset.size ? (asset.size / 1048576).toFixed(1) + ' MB' : '') + '</div>' +
+    (notes ? '<div class="notes">' + esc(notes) + '</div>' : '<div style="height:10px"></div>') +
+    '<div class="center muted" style="font-size:14px">הנתונים שלך נשמרים – העדכון לא מוחק דבר.</div>' +
+    '<div class="bar" id="ubar" style="display:none"><i id="ubi"></i></div><div class="center muted" id="utx"></div>' +
+    '<button class="btn" id="ubtn">⬇️ עדכון עכשיו</button><button class="btn out" id="ulater">אחר כך</button></div>';
+  document.body.appendChild(ov);
+  $('ulater').onclick = () => ov.remove();
+  $('ubtn').onclick = async () => {
+    $('ubtn').disabled = true; $('ulater').style.display = 'none';
+    $('ubar').style.display = 'block'; $('utx').textContent = 'שומר גיבוי ומוריד…';
+    await commit();
+    let h = null;
+    try {
+      h = await N.addListener('updateProgress', p => { $('ubi').style.width = p.percent + '%'; $('utx').textContent = 'מוריד… ' + p.percent + '%'; });
+      await N.downloadAndInstall({url: asset.browser_download_url});
+      $('utx').textContent = 'אשרו את ההתקנה במסך שנפתח';
+      $('ubtn').disabled = false; $('ubtn').textContent = 'התקנה שוב'; $('ulater').style.display = ''; $('ulater').textContent = 'סגירה';
+    } catch (e) {
+      $('utx').textContent = 'ההורדה נכשלה, פותח בדפדפן…';
+      try { await N.openUrl({url: asset.browser_download_url}); } catch (e2) {}
+      $('ubtn').disabled = false; $('ulater').style.display = '';
+    } finally { if (h && h.remove) h.remove(); }
+  };
+}
+
+/* ================= boot ================= */
+(async function boot() {
+  await loadDB();
+  render();
+  if (isNative) {
+    try { await N.ensureStorage(); } catch (e) {}
+    if (DB.meta.updated) commit(); // refresh the public backup copy on every launch
+    setTimeout(() => checkUpdate(false), 1500);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
+  }
+})();
+</script>
+</body>
+</html>

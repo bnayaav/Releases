@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="file" path="clinic.json" />
+    <include domain="file" path="clinic.prev.json" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>
