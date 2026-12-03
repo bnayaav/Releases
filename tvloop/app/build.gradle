@@ -36,7 +36,8 @@ android {
     }
 
     lint {
-        abortOnError false
+        checkOnly 'NewApi'
+        abortOnError true
         checkReleaseBuilds false
     }
 }

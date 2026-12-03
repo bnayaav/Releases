@@ -128,7 +128,7 @@ public final class SyncClient {
         if (!missing.isEmpty()) {
             String now = j.isNull("playing") ? "" : j.optString("playing");
             // What the main screen shows right now first, then smallest first so screens fill up fast.
-            missing.sort((a, b) -> {
+            java.util.Collections.sort(missing, (a, b) -> {
                 boolean ca = now.equals(a.optString("name")), cb = now.equals(b.optString("name"));
                 if (ca != cb) return ca ? -1 : 1;
                 return Long.compare(a.optLong("size"), b.optLong("size"));

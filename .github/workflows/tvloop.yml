@@ -25,7 +25,7 @@ jobs:
 
       - name: Build APK
         working-directory: tvloop
-        run: gradle assembleRelease --no-daemon
+        run: gradle lintRelease assembleRelease --no-daemon
 
       - name: Publish release
         env:

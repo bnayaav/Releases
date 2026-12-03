@@ -100,7 +100,7 @@ public final class WebServer {
                 }
             }
             long len = 0;
-            try { len = Long.parseLong(h.getOrDefault("content-length", "0")); } catch (NumberFormatException ignored) {}
+            try { len = Long.parseLong(opt(h, "content-length", "0")); } catch (NumberFormatException ignored) {}
             String remote = sock.getInetAddress() == null ? "" : sock.getInetAddress().getHostAddress();
             route(method, path, q, h, len, in, out, remote);
         } catch (Throwable ignored) {
@@ -189,13 +189,13 @@ public final class WebServer {
                 if (q.containsKey("watchdog")) store.setWatchdog("1".equals(q.get("watchdog")));
                 if (q.containsKey("fit")) store.setFit(q.get("fit"));
                 if (q.containsKey("role")) {
-                    store.setRole(q.get("role"), q.getOrDefault("master", ""));
+                    store.setRole(q.get("role"), opt(q, "master", ""));
                     Player.reload(ctx);
                 }
                 Player.applySettings(ctx);
                 break;
             case "/api/addfollower": {
-                String ip = q.getOrDefault("ip", "").trim();
+                String ip = opt(q, "ip", "").trim();
                 String me = Store.ip();
                 if (ip.isEmpty() || me == null) { sendText(out, 400, "חסרה כתובת"); return; }
                 if (ip.equals(me)) { sendText(out, 400, "זו הכתובת של המכשיר הזה"); return; }
@@ -205,7 +205,7 @@ public final class WebServer {
                 break;
             }
             case "/api/removefollower": {
-                String ip = q.getOrDefault("ip", "").trim();
+                String ip = opt(q, "ip", "").trim();
                 SyncClient.post("http://" + ip + ":" + Store.PORT + "/api/settings?role=main");
                 Followers.remove(ip);
                 break;
@@ -318,9 +318,9 @@ public final class WebServer {
             JSONObject o = m.get(ip);
             try {
                 o.put("seen", android.os.SystemClock.elapsedRealtime());
-                o.put("dev", q.getOrDefault("dev", ""));
-                o.put("playing", q.getOrDefault("playing", ""));
-                o.put("state", q.getOrDefault("state", ""));
+                o.put("dev", opt(q, "dev", ""));
+                o.put("playing", opt(q, "playing", ""));
+                o.put("state", opt(q, "state", ""));
             } catch (Exception ignored) {}
         }
 
@@ -385,6 +385,11 @@ public final class WebServer {
         try (InputStream i = ctx.getAssets().open(n)) {
             return readBody(i, Long.MAX_VALUE);
         }
+    }
+
+    static String opt(Map<String, String> m, String k, String def) {
+        String v = m.get(k);
+        return v == null ? def : v;
     }
 
     private static String dec(String s) {
