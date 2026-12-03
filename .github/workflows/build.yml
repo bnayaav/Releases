@@ -1,5 +1,5 @@
 name: Clinic app – build & release APK
-# Signed builds use repo secrets KEYSTORE_B64 and KEYSTORE_PASSWORD
+# Signed builds use repo secrets KEYSTORE_B64 and KEYSTORE_PASSWORD (set 03-12-2026)
 
 on:
   push:
