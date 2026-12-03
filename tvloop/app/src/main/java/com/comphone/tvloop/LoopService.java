@@ -22,6 +22,7 @@ public class LoopService extends Service {
 
     private WebServer web;
     private SyncClient sync;
+    private Discovery disc;
     private PowerManager.WakeLock cpuLock;
     private WifiManager.WifiLock wifiLock;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -54,6 +55,8 @@ public class LoopService extends Service {
         web.start();
         sync = new SyncClient(this);
         sync.start();
+        disc = new Discovery(this);
+        disc.start();
         h.postDelayed(watchdog, 15_000);
     }
 
@@ -118,6 +121,7 @@ public class LoopService extends Service {
         h.removeCallbacksAndMessages(null);
         if (web != null) web.stop();
         if (sync != null) sync.stop();
+        if (disc != null) disc.stop();
         try { if (cpuLock != null) cpuLock.release(); } catch (Throwable ignored) {}
         try { if (wifiLock != null) wifiLock.release(); } catch (Throwable ignored) {}
         super.onDestroy();

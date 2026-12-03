@@ -230,7 +230,10 @@ public class MainActivity extends Activity {
             video.stopPlayback();
             Player.current = null;
             idx = -1;
-            center.setText("אין סרטונים להצגה\n\nכנסו מהטלפון לכתובת:\n" + Store.panelUrl());
+            center.setText(store.isFollower()
+                    ? "מסך משני\nמעתיק סרטונים מהמסך הראשי " + store.master() + "…"
+                    : "אין סרטונים להצגה\n\nכנסו מהטלפון לכתובת:\n" + Store.panelUrl()
+                      + "\n\nאו חברו את המסך לאותה רשת של מסך ראשי – הוא יתחבר אליו לבד");
             center.setVisibility(View.VISIBLE);
             return;
         }

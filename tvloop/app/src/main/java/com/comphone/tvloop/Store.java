@@ -141,7 +141,7 @@ public final class Store {
     public void setMuted(boolean m) { prefs.edit().putBoolean("mute", m).apply(); }
     public boolean watchdog() { return prefs.getBoolean("watchdog", true); }
     public void setWatchdog(boolean w) { prefs.edit().putBoolean("watchdog", w).apply(); }
-    public String role() { return prefs.getString("role", "main"); }
+    public String role() { return prefs.getString("role", "auto"); }
     public boolean isFollower() { return "follower".equals(role()) && !master().isEmpty(); }
     public String master() { return prefs.getString("master", ""); }
     public void setRole(String role, String master) {
