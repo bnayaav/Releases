@@ -106,6 +106,20 @@ a{color:var(--p2)}
 <main id="app"></main>
 <div id="toast"></div>
 <script>
+/* ES5 guard: shows any startup error on screen instead of a blank page */
+(function () {
+  function show(msg) {
+    var b = document.getElementById('booterr');
+    if (!b) { b = document.createElement('div'); b.id = 'booterr'; b.style.cssText = 'margin:16px;padding:16px;border-radius:14px;background:#fdecec;color:#8a1c1c;font:15px/1.5 sans-serif;direction:rtl;word-break:break-word'; (document.body || document.documentElement).appendChild(b); }
+    b.innerHTML = '<b>שגיאה בפתיחת האפליקציה</b><br>' + String(msg).replace(/</g, '&lt;') + '<br><small dir="ltr" style="display:block;margin-top:8px;color:#555">' + navigator.userAgent.replace(/</g, '&lt;') + '</small>';
+  }
+  window.__bootShow = show;
+  window.onerror = function (m, src, line, col) { if (!window.__booted) show(m + ' (' + line + ':' + col + ')'); };
+  window.addEventListener('unhandledrejection', function (e) { if (!window.__booted) show(e.reason && e.reason.message ? e.reason.message : e.reason); });
+  setTimeout(function () { if (!window.__booted) show('האפליקציה לא סיימה להיטען תוך 8 שניות'); }, 8000);
+})();
+</script>
+<script>
 'use strict';
 /* ================= platform ================= */
 const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -177,7 +191,7 @@ function normalize(d) {
 async function loadDB() {
   let fromNative = null, fromLs = null;
   if (isNative) {
-    try { const r = await N.load(); if (r && r.data) fromNative = JSON.parse(r.data); } catch (e) { console.error(e); }
+    try { const r = await Promise.race([N.load(), new Promise((_, rej) => setTimeout(() => rej(new Error('load timeout')), 5000))]); if (r && r.data) fromNative = JSON.parse(r.data); } catch (e) { console.error(e); }
   }
   try { const s = localStorage.getItem(LS_KEY); if (s) fromLs = JSON.parse(s); } catch (e) {}
   let pick = fromNative || fromLs;
@@ -214,7 +228,9 @@ function lastReminder(pid) {
 function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [path, qs] = h.split('?');
-  return {parts: path.split('/'), q: Object.fromEntries(new URLSearchParams(qs || ''))};
+  const q = {};
+  String(qs || '').split('&').forEach(kv => { if (!kv) return; const i = kv.indexOf('='); const k = i < 0 ? kv : kv.slice(0, i); q[decodeURIComponent(k)] = i < 0 ? '' : decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
+  return {parts: path.split('/'), q: q};
 }
 const go = h => { location.hash = h; };
 const replace = h => { location.replace('#' + h); };
@@ -994,15 +1010,21 @@ function showUpdate(rel, asset) {
 
 /* ================= boot ================= */
 (async function boot() {
-  await loadDB();
+  try {
+    await loadDB();
+  } catch (e) {
+    console.error(e);
+    DB = normalize(null);
+  }
   render();
+  window.__booted = true;
   if (isNative) {
     try { await N.ensureStorage(); } catch (e) {}
     if (DB.meta.updated) commit(); // refresh the public backup copy on every launch
     setTimeout(() => checkUpdate(false), 1500);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
   }
-})();
+})().catch(e => window.__bootShow && window.__bootShow(e && e.message ? e.message : e));
 </script>
 </body>
 </html>
