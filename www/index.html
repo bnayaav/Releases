@@ -119,11 +119,13 @@ a{color:var(--p2)}
   setTimeout(function () { if (!window.__booted) show('האפליקציה לא סיימה להיטען תוך 8 שניות'); }, 8000);
 })();
 </script>
+<script src="capacitor.js"></script>
 <script>
 'use strict';
 /* ================= platform ================= */
-const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const N = isNative ? window.Capacitor.registerPlugin('ClinicNative') : null;
+const CapX = window.capacitorExports;
+const isNative = !!(CapX && CapX.Capacitor && CapX.Capacitor.isNativePlatform());
+const N = isNative ? CapX.registerPlugin('ClinicNative') : null;
 const UPDATE_API = 'https://clinic-updates-production.up.railway.app/latest';
 const REPO_API = 'https://api.github.com/repos/bnayaav/Releases/releases?per_page=50';
 const LS_KEY = 'clinic-db';
