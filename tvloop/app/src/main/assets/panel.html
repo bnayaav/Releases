@@ -30,7 +30,7 @@
   .btn{flex:1;border:0;border-radius:14px;padding:14px 10px;font-size:15px;font-weight:700;color:#fff;background:var(--card2);border:1px solid var(--line);cursor:pointer;min-height:50px}
   .btn.pri{background:linear-gradient(135deg,var(--acc2),var(--acc));border:0}
   .btn:active{transform:scale(.98)}
-  .drop{border:2px dashed #3b4f78;border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:#0f182a}
+  .drop{display:block;border:2px dashed #3b4f78;border-radius:18px;padding:26px 16px;text-align:center;cursor:pointer;background:#0f182a}
   .drop.hl{border-color:var(--acc);background:#0f2236}
   .drop b{display:block;font-size:17px;margin:8px 0 4px}
   .drop span{color:var(--mut);font-size:13px}
@@ -165,7 +165,7 @@ function render(){
   $('#dot').classList.toggle('on',!!S.visible);
   $('#dev').textContent=(S.visible?'מוצג על המסך':'הנגן לא על המסך')+' · '+S.device;
   $('#nowName').textContent=S.playing||'—';
-  const ni=$('#nowImg'); if(S.playing){const u=th(S.playing); if(ni.dataset.u!==u){ni.src=u;ni.dataset.u=u}} else ni.removeAttribute('src');
+  const ni=$('#nowImg'); if(S.playing){const u=th(S.playing); if(ni.dataset.u!==u){ni.src=u;ni.dataset.u=u}ni.style.display=''} else {ni.removeAttribute('src');ni.dataset.u='';ni.style.display='none'}
   $('#mute').checked=S.mute; $('#wd').checked=S.watchdog;
   document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.fit===S.fit));
   const on=S.videos.filter(v=>v.on), tot=on.reduce((a,v)=>a+(v.dur||0),0);
