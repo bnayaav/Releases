@@ -286,6 +286,11 @@ public final class WebServer {
         o.put("device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE);
         o.put("uptime", android.os.SystemClock.elapsedRealtime());
         o.put("role", store.isFollower() ? "follower" : "main");
+        try {
+            android.content.pm.PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            o.put("ver", pi.versionName);
+            o.put("verCode", pi.versionCode);
+        } catch (Exception ignored) {}
         o.put("master", store.master());
         o.put("syncState", SyncClient.state);
         o.put("masterOnline", SyncClient.masterOnline());

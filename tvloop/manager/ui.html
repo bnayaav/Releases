@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComPhone לופ – ניהול מסכים</title>
+<style>
+  :root{--bg:#0b1220;--card:#121b2e;--card2:#18233a;--line:#24314d;--txt:#e8eefc;--mut:#8ea0c4;--acc:#38bdf8;--acc2:#2563eb;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,Arial,sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:22px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .logo{width:50px;height:50px;border-radius:15px;background:linear-gradient(135deg,var(--acc2),var(--acc));display:grid;place-items:center}
+  .logo svg{width:24px;height:24px;fill:#fff;margin-right:-3px}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--mut);font-size:13px;margin-top:3px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center}
+  h2 small{color:var(--mut);font-weight:400;font-size:13px}
+  .btn{border:1px solid var(--line);border-radius:13px;padding:12px 18px;font-size:15px;font-weight:700;color:#fff;background:var(--card2);cursor:pointer;font-family:inherit}
+  .btn.pri{background:linear-gradient(135deg,var(--acc2),var(--acc));border:0}
+  .btn.big{font-size:18px;padding:16px 26px}
+  .btn:disabled{opacity:.45;cursor:default}
+  .main{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .main .info{flex:1;min-width:220px}
+  .main .nm{font-size:19px;font-weight:800}
+  .main .mt{color:var(--mut);font-size:14px;margin-top:4px}
+  .dev{display:flex;align-items:center;gap:14px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .dev input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+  .dev .info{flex:1;min-width:0}
+  .dev .nm{font-weight:700;font-size:15px}
+  .dev .ip{direction:ltr;display:inline-block;color:var(--mut);font-weight:400;font-size:13px;margin-right:6px}
+  .dev .mt{color:var(--mut);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{font-size:12px;font-weight:800;border-radius:8px;padding:3px 9px;margin-right:6px}
+  .b-main{background:var(--acc);color:#04121f}
+  .b-fol{background:#334a77;color:#dbe7ff}
+  .b-none{background:#4b2a10;color:#fcd9b6}
+  .b-old{background:var(--warn);color:#241500}
+  .b-ok{background:#14532d;color:#bbf7d0}
+  .x{background:none;border:0;color:var(--mut);font-size:18px;cursor:pointer}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input.ipin{background:#0f182a;border:1px solid var(--line);border-radius:12px;color:var(--txt);font-size:16px;padding:11px;direction:ltr;width:200px;font-family:inherit}
+  .log{background:#070c16;border:1px solid var(--line);border-radius:12px;padding:12px;height:220px;overflow:auto;font-family:Consolas,monospace;font-size:13px;line-height:1.6;white-space:pre-wrap}
+  .empty{color:var(--mut);text-align:center;padding:18px}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-left:6px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .hint{color:var(--mut);font-size:13px;line-height:1.6;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+    <div style="flex:1">
+      <h1>ComPhone לופ – ניהול מסכים</h1>
+      <div class="sub" id="sub">מחפש מסכים ברשת…</div>
+    </div>
+    <button class="btn" onclick="post('/api/quit')">סגור</button>
+  </header>
+
+  <div class="card">
+    <div class="main" id="main"><div class="empty">מחפש את המסך הראשי…</div></div>
+  </div>
+
+  <div class="card">
+    <h2>מסכים ברשת <small id="cnt"></small></h2>
+    <div id="list"><div class="empty">סורק…</div></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="scanBtn" onclick="post('/api/scan')">⟳ סרוק שוב</button>
+      <button class="btn pri" id="instBtn" onclick="install()">⬇ התקן / עדכן מסומנים</button>
+      <span style="flex:1"></span>
+      <input class="ipin" id="ip" placeholder="192.168.33.__">
+      <button class="btn" onclick="add()">הוסף כתובת</button>
+    </div>
+    <div class="hint">מכשיר חדש: מפעילים בו "ניפוי באגים" באפשרויות מפתחים. מכשיר ישן (אנדרואיד 5–10) שלא מופיע: מחברים אותו פעם אחת בכבל USB ולוחצים
+      <a href="#" style="color:var(--acc)" onclick="post('/api/usb');return false">הפעל ADB ברשת למכשיר בכבל</a>.</div>
+  </div>
+
+  <div class="card">
+    <h2>יומן</h2>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let S=null, checked=new Set(), firstLoad=true;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});if(!r.ok){try{alert((await r.json()).error)}catch(e){}}refresh()}
+function verOf(d){return d.verCode||0}
+function badge(d){
+  if(!d.app)return '<span class="badge b-none">ללא אפליקציה</span>';
+  let b=d.role==='follower'?'<span class="badge b-fol">משני</span>':'<span class="badge b-main">ראשי</span>';
+  if(S.latest&&verOf(d)<S.latest)b+='<span class="badge b-old">דרוש עדכון</span>';
+  else if(S.latest)b+='<span class="badge b-ok">מעודכן</span>';
+  return b;
+}
+function render(){
+  const D=S.devices;
+  $('#sub').innerHTML=(S.scanning?'<span class="spin"></span>סורק את הרשת… ':'')+'המחשב: '+esc(S.me.join(', '));
+  $('#scanBtn').disabled=S.scanning; $('#instBtn').disabled=S.busy;
+  if(firstLoad&&D.length&&!S.scanning){D.forEach(d=>{if(!d.app||(S.latest&&verOf(d)<S.latest))checked.add(d.ip)});firstLoad=false}
+  const mains=D.filter(d=>d.app&&d.role!=='follower'&&d.videos>0);
+  const m=mains[0]||D.find(d=>d.app&&d.role!=='follower');
+  $('#main').innerHTML=m?`
+    <div class="info"><div class="nm">המסך הראשי · ${esc(m.device)}</div>
+    <div class="mt"><span dir="ltr">${esc(m.ip)}</span> · ${m.videos} סרטונים${m.playing?' · מנגן: '+esc(m.playing):''}</div></div>
+    <button class="btn pri big" onclick="post('/api/open',{url:'http://${m.ip}:8080'})">פתח פנל ניהול ↗</button>`
+    :(S.scanning?'<div class="empty">מחפש…</div>':'<div class="empty">לא נמצא מסך עם האפליקציה. סמן מכשיר ולחץ "התקן".</div>');
+  $('#cnt').textContent=D.length?D.length+' נמצאו':'';
+  $('#list').innerHTML=D.length?D.map(d=>`
+    <div class="dev">
+      <input type="checkbox" ${checked.has(d.ip)?'checked':''} onchange="this.checked?checked.add('${d.ip}'):checked.delete('${d.ip}')">
+      <div class="info">
+        <div class="nm">${esc(d.device)}<span class="ip">${esc(d.ip)}</span>${badge(d)}</div>
+        <div class="mt">${d.app?(d.role==='follower'
+          ?(d.masterOnline?'מחובר לראשי':'לא מחובר לראשי')+(d.sync?' · '+esc(d.sync):'')
+          :d.videos+' סרטונים')+(d.playing?' · '+esc(d.playing):'')+(d.ver?' · גרסה '+esc(d.ver):'')+(d.app&&!d.adb?' · ADB סגור':'')
+          :'אפשר להתקין עליו את האפליקציה'}</div>
+      </div>
+      ${d.app?`<button class="btn" onclick="post('/api/open',{url:'http://${d.ip}:8080'})">פנל</button>`:''}
+      <button class="x" title="הסר מהרשימה" onclick="post('/api/forget',{ip:'${d.ip}'})">✕</button>
+    </div>`).join(''):(S.scanning?'<div class="empty">סורק…</div>':'<div class="empty">לא נמצאו מסכים. ודא שהמחשב על אותה רשת.</div>');
+  const L=$('#log'), atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-20;
+  L.textContent=S.log.join('\n'); if(atEnd)L.scrollTop=L.scrollHeight;
+}
+function install(){
+  const ips=[...checked]; if(!ips.length){alert('סמן לפחות מכשיר אחד');return}
+  post('/api/install',{ips});
+}
+function add(){const ip=$('#ip').value.trim(); if(!ip)return; checked.add(ip); post('/api/add',{ip}); $('#ip').value=''}
+async function refresh(){try{S=await (await fetch('/api/state')).json();render()}catch(e){$('#sub').textContent='החיבור לתוכנה נסגר'}}
+refresh(); setInterval(refresh,1500);
+setInterval(()=>{if(!S||(!S.scanning&&!S.busy))post('/api/scan')},30000);
+</script>
+</body>
+</html>
