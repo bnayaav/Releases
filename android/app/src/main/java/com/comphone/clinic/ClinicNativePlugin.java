@@ -1,7 +1,12 @@
 package com.comphone.clinic;
 
 import android.Manifest;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.CalendarContract;
 import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -40,11 +45,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 @CapacitorPlugin(
     name = "ClinicNative",
     permissions = {
-        @Permission(strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE }, alias = "storage")
+        @Permission(strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE }, alias = "storage"),
+        @Permission(strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR }, alias = "calendar")
     }
 )
 public class ClinicNativePlugin extends Plugin {
@@ -440,5 +447,184 @@ public class ClinicNativePlugin extends Plugin {
                 call.setKeepAlive(false);
             }
         }).start();
+    }
+
+    // ---------- device calendar (syncs to Google Calendar through the phone's Google account) ----------
+
+    private boolean hasCalendar() {
+        return getPermissionState("calendar") == PermissionState.GRANTED;
+    }
+
+    @PluginMethod
+    public void calendarPermission(PluginCall call) {
+        if (hasCalendar()) {
+            JSObject r = new JSObject();
+            r.put("granted", true);
+            call.resolve(r);
+            return;
+        }
+        requestPermissionForAlias("calendar", call, "calendarCallback");
+    }
+
+    @PermissionCallback
+    private void calendarCallback(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("granted", hasCalendar());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void listCalendars(PluginCall call) {
+        if (!hasCalendar()) {
+            call.reject("no-permission");
+            return;
+        }
+        String[] proj = {
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.ACCOUNT_NAME,
+            CalendarContract.Calendars.ACCOUNT_TYPE,
+            CalendarContract.Calendars.IS_PRIMARY,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.CALENDAR_COLOR
+        };
+        JSArray arr = new JSArray();
+        try (Cursor c = getContext().getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, proj, null, null, null)) {
+            if (c != null) {
+                while (c.moveToNext()) {
+                    int access = c.getInt(5);
+                    if (access < CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) continue;
+                    JSObject o = new JSObject();
+                    o.put("id", c.getLong(0));
+                    o.put("name", c.getString(1));
+                    o.put("account", c.getString(2));
+                    o.put("type", c.getString(3));
+                    o.put("primary", c.getInt(4) == 1);
+                    o.put("color", String.format("#%06X", 0xFFFFFF & c.getInt(6)));
+                    arr.put(o);
+                }
+            }
+            JSObject r = new JSObject();
+            r.put("calendars", arr);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("listCalendars failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void upsertEvent(PluginCall call) {
+        if (!hasCalendar()) {
+            call.reject("no-permission");
+            return;
+        }
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(CalendarContract.Events.CALENDAR_ID, call.getLong("calendarId"));
+            v.put(CalendarContract.Events.TITLE, call.getString("title", ""));
+            v.put(CalendarContract.Events.DESCRIPTION, call.getString("description", ""));
+            v.put(CalendarContract.Events.EVENT_LOCATION, call.getString("location", ""));
+            v.put(CalendarContract.Events.DTSTART, call.getLong("start"));
+            v.put(CalendarContract.Events.DTEND, call.getLong("end"));
+            v.put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().getID());
+            v.put(CalendarContract.Events.HAS_ALARM, 1);
+            Long eventId = call.getLong("eventId");
+            long id = -1;
+            if (eventId != null && eventId > 0) {
+                int n = cr.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId), v, null, null);
+                if (n > 0) id = eventId;
+            }
+            if (id < 0) {
+                Uri u = cr.insert(CalendarContract.Events.CONTENT_URI, v);
+                if (u == null) throw new Exception("insert failed");
+                id = ContentUris.parseId(u);
+                Integer remind = call.getInt("reminderMinutes", 30);
+                if (remind != null && remind > 0) {
+                    ContentValues rv = new ContentValues();
+                    rv.put(CalendarContract.Reminders.EVENT_ID, id);
+                    rv.put(CalendarContract.Reminders.MINUTES, remind);
+                    rv.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
+                    cr.insert(CalendarContract.Reminders.CONTENT_URI, rv);
+                }
+            }
+            JSObject r = new JSObject();
+            r.put("eventId", id);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("upsertEvent failed: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void deleteEvent(PluginCall call) {
+        if (!hasCalendar()) {
+            call.reject("no-permission");
+            return;
+        }
+        try {
+            Long id = call.getLong("eventId");
+            int n = 0;
+            if (id != null && id > 0) {
+                n = getContext().getContentResolver().delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), null, null);
+            }
+            JSObject r = new JSObject();
+            r.put("deleted", n);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("deleteEvent failed: " + e.getMessage());
+        }
+    }
+
+    /** Events (incl. recurring instances) in [from,to) from the given calendar ids. */
+    @PluginMethod
+    public void listEvents(PluginCall call) {
+        if (!hasCalendar()) {
+            call.reject("no-permission");
+            return;
+        }
+        try {
+            long from = call.getLong("from");
+            long to = call.getLong("to");
+            JSArray ids = call.getArray("calendarIds");
+            java.util.HashSet<Long> allow = new java.util.HashSet<>();
+            if (ids != null) for (int i = 0; i < ids.length(); i++) allow.add(ids.getLong(i));
+            Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
+            ContentUris.appendId(b, from);
+            ContentUris.appendId(b, to);
+            String[] proj = {
+                CalendarContract.Instances.EVENT_ID,
+                CalendarContract.Instances.TITLE,
+                CalendarContract.Instances.BEGIN,
+                CalendarContract.Instances.END,
+                CalendarContract.Instances.ALL_DAY,
+                CalendarContract.Instances.CALENDAR_ID,
+                CalendarContract.Instances.AVAILABILITY,
+                CalendarContract.Instances.STATUS
+            };
+            JSArray arr = new JSArray();
+            try (Cursor c = getContext().getContentResolver().query(b.build(), proj, null, null, CalendarContract.Instances.BEGIN + " ASC")) {
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        if (!allow.isEmpty() && !allow.contains(c.getLong(5))) continue;
+                        if (c.getInt(7) == CalendarContract.Instances.STATUS_CANCELED) continue;
+                        JSObject o = new JSObject();
+                        o.put("eventId", c.getLong(0));
+                        o.put("title", c.getString(1));
+                        o.put("begin", c.getLong(2));
+                        o.put("end", c.getLong(3));
+                        o.put("allDay", c.getInt(4) == 1);
+                        o.put("calendarId", c.getLong(5));
+                        o.put("free", c.getInt(6) == CalendarContract.Instances.AVAILABILITY_FREE);
+                        arr.put(o);
+                    }
+                }
+            }
+            JSObject r = new JSObject();
+            r.put("events", arr);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("listEvents failed: " + e.getMessage());
+        }
     }
 }

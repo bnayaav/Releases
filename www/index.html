@@ -62,6 +62,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--p);border-color:
 .slot.bk{border:0;background:var(--p);color:#fff;text-align:right;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 14px}
 .slot.bk.done{background:#7fb8b2}
 .slot.past{opacity:.35;pointer-events:none}
+.slot.gb{border:0;background:#eceff1;color:#455a64;text-align:right;grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-weight:500}
+.mc .d3{font-size:10px;color:#607d8b}
 .mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .mh{text-align:center;font-size:13px;color:var(--mut);padding:4px 0}
 .mc{aspect-ratio:1/1.15;border-radius:10px;background:#fff;border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 2px;font:inherit;font-size:15px}
@@ -175,7 +177,8 @@ const DEFAULT_DB = () => ({
   settings: {
     businessName: '', therapist: '', dealerType: 'עוסק פטור', dealerNo: '', address: '', phone: '', email: '',
     taxOffice: '', taxFile: '', receiptStart: 1, defaultPrice: 0,
-    workDays: [0, 1, 2, 3, 4], startHour: '09:00', endHour: '20:00', slot: 60
+    workDays: [0, 1, 2, 3, 4], startHour: '09:00', endHour: '20:00', slot: 60,
+    gcal: {enabled: false, calendarId: null, calendarName: '', account: '', reminder: 30, showBusy: true}
   },
   meta: {updated: 0, lastExport: 0, receiptSeq: 0}
 });
@@ -186,6 +189,7 @@ function normalize(d) {
   d = d && typeof d === 'object' ? d : {};
   for (const k of ['patients','appointments','sessions','receipts']) if (!Array.isArray(d[k])) d[k] = [];
   d.settings = Object.assign(base.settings, d.settings || {});
+  d.settings.gcal = Object.assign(DEFAULT_DB().settings.gcal, d.settings.gcal || {});
   d.meta = Object.assign(base.meta, d.meta || {});
   return d;
 }
@@ -359,6 +363,7 @@ async function delPatient(id) {
   const n = DB.sessions.filter(s => s.pid === id).length;
   if (!confirm('למחוק את ' + p.name + '?\n' + (n ? 'יימחקו גם ' + n + ' סיכומי מפגשים ופגישות עתידיות. קבלות שהופקו נשמרות בספר הקבלות.' : ''))) return;
   if (n && !confirm('בטוח? אי אפשר לבטל.')) return;
+  for (const a of DB.appointments.filter(x => x.pid === id && x.gEventId)) { a.status = 'cancelled'; await gcalSync(a); }
   DB.patients = DB.patients.filter(x => x.id !== id);
   DB.sessions = DB.sessions.filter(x => x.pid !== id);
   DB.appointments = DB.appointments.filter(x => x.pid !== id);
@@ -517,6 +522,54 @@ async function saveSummary(pid, sid, apptId, then) {
   if (then === 'receipt') setTimeout(() => issueReceipt(s.id), 150);
 }
 
+/* ---------- Google Calendar (via the phone's calendar, synced by the Google account) ---------- */
+const gcalOn = () => isNative && DB.settings.gcal.enabled && DB.settings.gcal.calendarId;
+const msOf = (date, time) => { const [y, m, d] = date.split('-').map(Number); const [h, mi] = String(time || '0:0').split(':').map(Number); return new Date(y, m - 1, d, h, mi).getTime(); };
+async function gcalSync(a) {
+  if (!gcalOn() || !a) return;
+  try {
+    if (a.status === 'cancelled') {
+      if (a.gEventId) { await N.deleteEvent({eventId: a.gEventId}); a.gEventId = null; }
+      return;
+    }
+    const p = P(a.pid) || {name: ''};
+    const rem = lastReminder(a.pid);
+    const desc = ['מטופל/ת: ' + p.name, p.phone ? 'טלפון: ' + p.phone : '', a.mode ? 'אופן: ' + a.mode : '', a.note ? 'הערה: ' + a.note : '', rem ? 'תזכורת: ' + rem : '', '— נוצר מאפליקציית הקליניקה'].filter(Boolean).join('\n');
+    const start = msOf(a.date, a.time), end = start + (Number(a.duration) || 60) * 60000;
+    const r = await N.upsertEvent({eventId: a.gEventId || 0, calendarId: DB.settings.gcal.calendarId, title: 'מפגש: ' + p.name, description: desc,
+      location: a.mode === 'זום' ? 'Zoom' : (DB.settings.address || ''), start, end, reminderMinutes: Number(DB.settings.gcal.reminder) || 0});
+    a.gEventId = r.eventId;
+  } catch (e) { console.error('gcal', e); }
+}
+async function gcalSyncAll(showToast) {
+  if (!gcalOn()) return;
+  const t = todayIso();
+  const list = DB.appointments.filter(a => a.date >= t && (a.status === 'scheduled' || (a.status === 'cancelled' && a.gEventId)));
+  for (const a of list) await gcalSync(a);
+  await commit();
+  GBUSY.key = '';
+  if (showToast) toast('סונכרנו ' + list.length + ' מפגשים ליומן גוגל');
+}
+let GBUSY = {key: '', events: [], loading: false};
+async function gcalLoadBusy(fromDate, toDate) {
+  if (!gcalOn() || !DB.settings.gcal.showBusy) { GBUSY = {key: '', events: [], loading: false}; return false; }
+  const key = fromDate + '|' + toDate;
+  if (GBUSY.key === key || GBUSY.loading) return false;
+  GBUSY.loading = true;
+  try {
+    const ours = new Set(DB.appointments.map(a => String(a.gEventId || '')).filter(Boolean));
+    const r = await N.listEvents({from: msOf(fromDate, '00:00'), to: msOf(addDays(toDate, 1), '00:00'), calendarIds: []});
+    GBUSY = {key, loading: false, events: (r.events || []).filter(e => !e.allDay && !e.free && !ours.has(String(e.eventId)))};
+    return true;
+  } catch (e) { console.error(e); GBUSY = {key, events: [], loading: false}; return false; }
+}
+function gBusyForDay(ds) {
+  const d0 = msOf(ds, '00:00'), d1 = msOf(addDays(ds, 1), '00:00');
+  return GBUSY.events.filter(e => e.begin < d1 && e.end > d0).map(e => ({
+    s: Math.max(0, Math.round((e.begin - d0) / 60000)), e: Math.min(1440, Math.round((e.end - d0) / 60000)), title: e.title || 'אירוע'
+  }));
+}
+
 /* ---------- calendar ---------- */
 let CAL = {mode: 'week', anchor: null, sel: null};
 function vCalendar(q) {
@@ -536,11 +589,14 @@ function daySlots(ds) {
   const st = DB.settings, items = [];
   const appts = activeAppts().filter(a => a.date === ds);
   appts.forEach(a => items.push({t: tmin(a.time), a}));
+  const gb = gBusyForDay(ds);
+  gb.forEach(g => items.push({t: g.s, g}));
   const isWork = st.workDays.includes(toDate(ds).getDay());
   if (isWork) {
     const slot = Number(st.slot) || 60;
     for (let m = tmin(st.startHour); m + slot <= tmin(st.endHour); m += slot) {
-      const busy = appts.some(a => { const s = tmin(a.time), e = s + (Number(a.duration) || slot); return m < e && s < m + slot; });
+      const busy = appts.some(a => { const s = tmin(a.time), e = s + (Number(a.duration) || slot); return m < e && s < m + slot; }) ||
+        gb.some(g => m < g.e && g.s < m + slot);
       if (!busy) items.push({t: m, free: true});
     }
   }
@@ -549,11 +605,18 @@ function daySlots(ds) {
 }
 function slotHtml(ds, it) {
   const past = ds < todayIso() || (ds === todayIso() && it.t < nowMin());
+  if (it.g) return '<button class="slot gb" onclick="toast(\'אירוע ביומן גוגל\')"><span>' + mint(it.g.s) + '–' + mint(Math.min(it.g.e, 1439)) + ' · ' + esc(it.g.title) + '</span><span>🗓</span></button>';
   if (it.free) return '<button class="slot' + (past ? ' past' : '') + '" onclick="go(\'book?date=' + ds + '&time=' + mint(it.t) + (CAL.pid ? '&pid=' + CAL.pid : '') + '\')">' + mint(it.t) + '<br><small>פנוי</small></button>';
   const p = P(it.a.pid) || {name: '?'};
   return '<button class="slot bk' + (it.a.status === 'done' ? ' done' : '') + '" onclick="go(\'appt/' + it.a.id + '\')"><span>' + esc(it.a.time) + ' · ' + esc(p.name) + '</span><span>' + (it.a.status === 'done' ? '✓' : '‹') + '</span></button>';
 }
+function calRange() {
+  if (CAL.mode === 'week') { const a = toDate(CAL.anchor); const st = addDays(CAL.anchor, -a.getDay()); return [st, addDays(st, 6)]; }
+  const a = toDate(CAL.anchor); return [iso(new Date(a.getFullYear(), a.getMonth(), 1, 12)), iso(new Date(a.getFullYear(), a.getMonth() + 1, 0, 12))];
+}
 function drawCal() {
+  const rg = calRange();
+  if (gcalOn()) gcalLoadBusy(rg[0], rg[1]).then(ch => { if (ch && parseHash().parts[0] === 'cal') drawCal(); });
   let h = '<div class="seg"><button class="' + (CAL.mode === 'week' ? 'on' : '') + '" onclick="setCalMode(\'week\')">השבוע</button><button class="' + (CAL.mode === 'month' ? 'on' : '') + '" onclick="setCalMode(\'month\')">החודש</button></div>';
   const t = todayIso();
   if (CAL.mode === 'week') {
@@ -561,8 +624,8 @@ function drawCal() {
     h += '<div class="nav"><button onclick="calNav(-1)">→</button><div class="lbl">' + fmtD(start) + ' – ' + fmtD(addDays(start, 6)) + '</div><button onclick="calNav(1)">←</button></div>';
     for (let i = 0; i < 7; i++) {
       const ds = addDays(start, i), r0 = daySlots(ds), isWork = r0.isWork, items = ds < t ? r0.items.filter(x => !x.free) : r0.items;
-      if (!isWork && !items.length) continue;
-      h += '<div class="card day"><div class="dayh' + (ds === t ? ' today' : '') + '"><span>יום ' + DAYS[i] + ' ' + fmtD(ds) + '</span><span class="badge">' + items.filter(x => !x.free).length + ' נקבעו</span></div>' +
+      if (!items.length && (!isWork || ds < t)) continue;
+      h += '<div class="card day"><div class="dayh' + (ds === t ? ' today' : '') + '"><span>יום ' + DAYS[i] + ' ' + fmtD(ds) + '</span><span class="badge">' + items.filter(x => x.a).length + ' נקבעו</span></div>' +
         (items.length ? '<div class="slots">' + items.map(it => slotHtml(ds, it)).join('') + '</div>' : '<div class="muted">אין משבצות</div>') + '</div>';
     }
   } else {
@@ -575,10 +638,10 @@ function drawCal() {
     for (let d = 1; d <= dim; d++) {
       const ds = iso(new Date(a.getFullYear(), a.getMonth(), d, 12));
       const {items} = daySlots(ds);
-      const bk = items.filter(x => !x.free).length;
+      const bk = items.filter(x => x.a).length, gbn = items.filter(x => x.g).length;
       const fr = items.filter(x => x.free && !(ds < t || (ds === t && x.t < nowMin()))).length;
       h += '<button class="mc' + (ds === t ? ' t' : '') + (ds === CAL.sel ? ' sel' : '') + '" onclick="CAL.sel=\'' + ds + '\';drawCal()">' + d +
-        (bk ? '<span class="d1">' + bk + '</span>' : '') + (fr ? '<span class="d2">' + fr + ' פנוי</span>' : '') + '</button>';
+        (bk ? '<span class="d1">' + bk + '</span>' : '') + (fr ? '<span class="d2">' + fr + ' פנוי</span>' : '') + (gbn ? '<span class="d3">🗓' + gbn + '</span>' : '') + '</button>';
     }
     h += '</div></div>';
     if (CAL.sel) {
@@ -610,8 +673,9 @@ async function saveBook() {
   const clash = activeAppts().find(x => x.date === a.date && tmin(a.time) < tmin(x.time) + (+x.duration || 60) && tmin(x.time) < tmin(a.time) + a.duration);
   if (clash && !confirm('יש כבר מפגש בשעה זו (' + ((P(clash.pid) || {}).name || '') + ' ' + clash.time + '). לרשום בכל זאת?')) return;
   DB.appointments.push(a);
+  await gcalSync(a);
   await commit();
-  toast('נרשם ביומן · ' + dayName(a.date) + ' ' + fmtD(a.date) + ' ' + a.time);
+  toast((a.gEventId ? 'נרשם ביומן ובגוגל' : 'נרשם ביומן') + ' · ' + dayName(a.date) + ' ' + fmtD(a.date) + ' ' + a.time);
   CAL.anchor = a.date;
   back();
 }
@@ -632,6 +696,7 @@ function vAppt(a) {
 async function cancelAppt(id) {
   if (!confirm('לבטל את המפגש?')) return;
   const a = DB.appointments.find(x => x.id === id); a.status = 'cancelled';
+  await gcalSync(a);
   await commit(); toast('בוטל'); back();
 }
 
@@ -889,9 +954,59 @@ function vSettings() {
     '<div class="card"><h2>יומן ושעות עבודה</h2><label>ימי עבודה</label><div class="days">' + DAYS.map((d, i) => '<label><input type="checkbox" class="wd" value="' + i + '"' + (s.workDays.includes(i) ? ' checked' : '') + '>' + d + '</label>').join('') + '</div>' +
     '<div class="row"><div>' + inp('startHour', 'משעה', s.startHour, 'time') + '</div><div>' + inp('endHour', 'עד שעה', s.endHour, 'time') + '</div></div>' +
     inp('slot', 'משך מפגש (דקות)', s.slot, 'number') + '</div>' +
+    '<div class="card"><h2>🗓 סנכרון עם יומן גוגל</h2><div id="gcalbox"></div></div>' +
     '<button class="btn" onclick="saveSettings()">💾 שמירה</button>' +
     '<div class="card" style="margin-top:14px"><h2>גרסה</h2><div id="verline" class="muted">…</div><button class="btn out" onclick="checkUpdate(true)">🔄 בדיקת עדכונים</button></div>';
   appInfo().then(i => { $('verline') && ($('verline').textContent = 'גרסה ' + i.versionName); });
+  drawGcal();
+}
+function drawGcal() {
+  const g = DB.settings.gcal, box = $('gcalbox'); if (!box) return;
+  if (!isNative) { box.innerHTML = '<div class="muted">זמין באפליקציה בטלפון</div>'; return; }
+  if (!g.enabled) {
+    box.innerHTML = '<div class="muted" style="font-size:15px">כל מפגש שנקבע יופיע ביומן גוגל שלך, ואירועים מיומן גוגל יסומנו כתפוסים ביומן הקליניקה.</div>' +
+      '<button class="btn" onclick="gcalConnect()">חיבור ליומן גוגל</button>';
+    return;
+  }
+  box.innerHTML = '<div class="kv"><b>יומן</b><span>' + esc(g.calendarName) + '</span></div><div class="kv"><b>חשבון</b><span dir="ltr">' + esc(g.account) + '</span></div>' +
+    '<label>תזכורת לפני מפגש (דקות, 0 ללא)</label><input id="gc_rem" type="number" value="' + esc(g.reminder) + '" onchange="DB.settings.gcal.reminder=Number(this.value)||0;commit()">' +
+    '<div class="days" style="margin-top:10px"><label><input type="checkbox" ' + (g.showBusy ? 'checked' : '') + ' onchange="DB.settings.gcal.showBusy=this.checked;GBUSY.key=\'\';commit()">הצג אירועי גוגל כתפוסים ביומן</label></div>' +
+    '<button class="btn sec" onclick="gcalSyncAll(true)">🔄 סנכרון כל המפגשים העתידיים</button>' +
+    '<button class="btn out" onclick="gcalConnect()">החלפת יומן</button>' +
+    '<button class="btn danger" onclick="gcalDisconnect()">ניתוק</button>';
+}
+async function gcalConnect() {
+  try {
+    const p = await N.calendarPermission();
+    if (!p.granted) { alert('צריך לאשר גישה ליומן כדי לסנכרן'); return; }
+    const r = await N.listCalendars();
+    const cals = (r.calendars || []).sort((a, b) => ((b.type === 'com.google') - (a.type === 'com.google')) || (b.primary - a.primary));
+    if (!cals.length) { alert('לא נמצא יומן בטלפון. ודא שחשבון גוגל מחובר ושהסנכרון של היומן פעיל בהגדרות הטלפון.'); return; }
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'calpick';
+    ov.innerHTML = '<div class="sheet"><h2>בחירת יומן</h2><div class="list" style="margin-top:12px">' + cals.map((c, i) =>
+      '<button class="li" data-i="' + i + '"><div class="av" style="background:' + esc(c.color) + ';color:#fff">🗓</div><div class="grow"><div class="t">' + esc(c.name) + (c.primary ? ' ⭐' : '') + '</div><div class="s" dir="ltr" style="text-align:right">' + esc(c.account) + (c.type === 'com.google' ? '' : ' · מקומי') + '</div></div></button>').join('') +
+      '</div><button class="btn out" id="calcancel">ביטול</button></div>';
+    document.body.appendChild(ov);
+    $('calcancel').onclick = () => ov.remove();
+    ov.querySelectorAll('.li').forEach(b => b.onclick = async () => {
+      const c = cals[Number(b.dataset.i)];
+      const g = DB.settings.gcal;
+      if (g.calendarId && g.calendarId !== c.id) DB.appointments.forEach(a => { a.gEventId = null; });
+      Object.assign(g, {enabled: true, calendarId: c.id, calendarName: c.name, account: c.account});
+      ov.remove();
+      await commit();
+      await gcalSyncAll(true);
+      drawGcal();
+    });
+  } catch (e) { alert('שגיאה בחיבור ליומן: ' + (e.message || e)); }
+}
+async function gcalDisconnect() {
+  if (!confirm('לנתק את הסנכרון? המפגשים העתידיים שנוצרו מהאפליקציה יימחקו מיומן גוגל.')) return;
+  const t = todayIso();
+  for (const a of DB.appointments.filter(x => x.gEventId && x.date >= t)) { try { await N.deleteEvent({eventId: a.gEventId}); } catch (e) {} }
+  DB.appointments.forEach(a => { a.gEventId = null; });
+  DB.settings.gcal.enabled = false; GBUSY = {key: '', events: [], loading: false};
+  await commit(); drawGcal(); toast('הסנכרון נותק');
 }
 async function saveSettings() {
   const s = DB.settings;
@@ -1026,6 +1141,7 @@ function showUpdate(rel, asset) {
   if (isNative) {
     try { await N.ensureStorage(); } catch (e) {}
     if (DB.meta.updated) commit(); // refresh the public backup copy on every launch
+    if (gcalOn()) { try { const pr = await N.calendarPermission(); if (pr.granted) gcalSyncAll(false); } catch (e) {} }
     setTimeout(() => checkUpdate('boot'), 1200);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
   }
