@@ -32,9 +32,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp tvloop/app/build/outputs/apk/release/app-release.apk ComPhoneTVLoop.apk
-          gh release delete tvloop --yes --cleanup-tag || true
-          gh release create tvloop ComPhoneTVLoop.apk \
+          gh release create tvloop-${{ github.run_number }} ComPhoneTVLoop.apk \
             --title "ComPhone TV Loop (build ${{ github.run_number }})" \
             --notes "נגן לופ למי סטיק עם פנל ניהול בדפדפן" \
             --target ${{ github.sha }} \
-            --latest=false
+            --latest
