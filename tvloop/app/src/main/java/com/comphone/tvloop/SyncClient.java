@@ -29,7 +29,8 @@ public final class SyncClient {
     private volatile boolean running;
 
     /** Clock offset: masterClock = localClock + offset. Best (lowest RTT) recent sample wins. */
-    private long offset = 0, bestRtt = Long.MAX_VALUE, offsetAt = 0;
+    private long offset = 0;
+    private final java.util.ArrayDeque<long[]> samples = new java.util.ArrayDeque<>(); // {rtt, offset}
 
     public static volatile String state = "";
     public static volatile long lastOk = 0;
@@ -60,10 +61,10 @@ public final class SyncClient {
             try {
                 if (store.isFollower()) {
                     tick();
-                    sleep = 700;
+                    sleep = 300;
                 } else {
                     state = "";
-                    bestRtt = Long.MAX_VALUE;
+                    samples.clear();
                     sleep = 3000;
                 }
             } catch (Throwable e) {
@@ -84,12 +85,11 @@ public final class SyncClient {
         long t1 = SystemClock.elapsedRealtime();
         long rtt = t1 - t0;
         long sampleOffset = j.getLong("t") + rtt / 2 - t1;
-        // Age out the best sample slowly so clock drift is tracked.
-        if (rtt <= bestRtt || t1 - offsetAt > 30_000) {
-            bestRtt = rtt;
-            offset = sampleOffset;
-            offsetAt = t1;
-        }
+        // Keep the last 40 samples (~12s); trust the one with the lowest round trip.
+        samples.addLast(new long[]{rtt, sampleOffset});
+        while (samples.size() > 40) samples.removeFirst();
+        long best = Long.MAX_VALUE;
+        for (long[] sm : samples) if (sm[0] < best) { best = sm[0]; offset = sm[1]; }
         lastOk = t1;
 
         // Mirror settings.
@@ -142,7 +142,8 @@ public final class SyncClient {
         String playing = j.isNull("playing") ? null : j.getString("playing");
         if (playing != null) {
             long pos = j.getLong("pos");
-            long localRef = j.getLong("t") - offset; // local time at which master was at `pos`
+            // local time at which master was at `pos`, shifted by this screen's manual calibration
+            long localRef = j.getLong("t") - offset - j.optLong("cal", 0);
             Player.follow(playing, pos, localRef, j.optBoolean("isPlaying", true));
         }
     }

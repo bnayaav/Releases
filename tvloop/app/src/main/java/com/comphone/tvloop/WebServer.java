@@ -117,6 +117,7 @@ public final class WebServer {
                 o.put("playing", Player.current == null ? JSONObject.NULL : Player.current);
                 o.put("pos", Player.positionNow());
                 o.put("isPlaying", Player.playing);
+                o.put("cal", Followers.cal(remote));
                 o.put("mute", store.muted());
                 o.put("fit", store.fit());
                 JSONArray vids = new JSONArray();
@@ -202,6 +203,12 @@ public final class WebServer {
                 String err = SyncClient.post("http://" + ip + ":" + Store.PORT + "/api/settings?role=follower&master=" + me);
                 if (err != null) { sendText(out, 502, "לא הצלחתי להתחבר ל-" + ip + ". ודא שהאפליקציה מותקנת ופתוחה בו."); return; }
                 Followers.add(ip);
+                break;
+            }
+            case "/api/cal": {
+                int d = 0;
+                try { d = Integer.parseInt(opt(q, "d", "0")); } catch (NumberFormatException ignored) {}
+                Followers.addCal(opt(q, "ip", ""), d);
                 break;
             }
             case "/api/removefollower": {
@@ -294,18 +301,36 @@ public final class WebServer {
         static synchronized void init(Context c) {
             if (prefs != null) return;
             prefs = c.getSharedPreferences("followers", Context.MODE_PRIVATE);
-            for (String ip : prefs.getAll().keySet()) m.put(ip, blank(ip));
+            for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
+                JSONObject o = blank(e.getKey());
+                try { if (e.getValue() instanceof Integer) o.put("cal", (Integer) e.getValue()); } catch (Exception ignored) {}
+                m.put(e.getKey(), o);
+            }
         }
 
         private static JSONObject blank(String ip) {
             JSONObject o = new JSONObject();
-            try { o.put("ip", ip); o.put("seen", 0L); } catch (Exception ignored) {}
+            try { o.put("ip", ip); o.put("seen", 0L); o.put("cal", 0); } catch (Exception ignored) {}
             return o;
         }
 
         static synchronized void add(String ip) {
-            if (!m.containsKey(ip)) m.put(ip, blank(ip));
-            if (prefs != null) prefs.edit().putBoolean(ip, true).apply();
+            if (m.containsKey(ip)) return;
+            m.put(ip, blank(ip));
+            if (prefs != null) prefs.edit().putInt(ip, 0).apply();
+        }
+
+        static synchronized int cal(String ip) {
+            JSONObject o = m.get(ip);
+            return o == null ? 0 : o.optInt("cal", 0);
+        }
+
+        static synchronized void addCal(String ip, int delta) {
+            add(ip);
+            JSONObject o = m.get(ip);
+            int v = Math.max(-2000, Math.min(2000, o.optInt("cal", 0) + delta));
+            try { o.put("cal", v); } catch (Exception ignored) {}
+            if (prefs != null) prefs.edit().putInt(ip, v).apply();
         }
 
         static synchronized void remove(String ip) {

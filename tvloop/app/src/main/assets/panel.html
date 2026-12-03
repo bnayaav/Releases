@@ -82,6 +82,8 @@
   .fol .info{flex:1;min-width:0}
   .fol .nm{font-weight:700;font-size:15px}
   .fol .mt{font-size:12px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cal{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mut)}
+  .cal .ic{width:34px;height:34px;font-size:18px}
   .addf{display:flex;gap:8px;margin-top:6px}
   .addf input{flex:1;min-width:0;background:#0f182a;border:1px solid var(--line);border-radius:12px;color:var(--txt);font-size:16px;padding:12px;direction:ltr;text-align:left}
   .addf .btn{flex:none;padding:12px 16px}
@@ -144,7 +146,7 @@
       <input id="fip" inputmode="decimal" placeholder="192.168.33.__" autocomplete="off">
       <button class="btn pri" onclick="addF()">הוסף מסך</button>
     </div>
-    <div class="hint">מתקינים את האפליקציה על המכשיר הנוסף, מכניסים כאן את כתובת ה־IP שמופיעה עליו, והוא יעתיק את כל הסרטונים מהמסך הזה ויציג אותם יחד איתו באותו רגע.</div>
+    <div class="hint">מכשיר חדש עם האפליקציה מתחבר לבד תוך כמה שניות (או הכנס כאן את כתובת ה־IP שלו). כיול: אם מסך מסוים מאחר אחרי הראשי לחץ +, אם הוא מקדים לחץ −. כל לחיצה מזיזה 20 אלפיות שנייה.</div>
   </div>
 
   <div class="card">
@@ -203,6 +205,11 @@ function render(){
       <div class="info">
         <div class="nm">${esc(f.dev||'מסך משני')} <span style="color:var(--mut);font-weight:400;font-size:13px;direction:ltr;display:inline-block">${esc(f.ip)}</span></div>
         <div class="mt">${f.online?esc(f.state||'מתחבר…'):'לא מחובר'}${f.online&&f.playing?' · '+esc(f.playing):''}</div>
+        <div class="cal">
+          <button class="ic" onclick="cal('${esc(f.ip)}',-20)" title="המסך הזה מקדים">−</button>
+          <span>כיול: <b dir="ltr">${(f.cal>0?'+':'')+(f.cal||0)} ms</b></span>
+          <button class="ic" onclick="cal('${esc(f.ip)}',20)" title="המסך הזה מאחר">+</button>
+        </div>
       </div>
       <button class="ic del" title="נתק" onclick="rmF('${esc(f.ip)}')">✕</button>
     </div>`).join(''):'<div class="empty" style="padding:8px">עוד לא הוספת מסכים משניים</div>';
@@ -239,6 +246,7 @@ function addF(){
   const ip=$('#fip').value.trim(); if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){toast('כתובת IP לא תקינה');return}
   api('/api/addfollower?ip='+encodeURIComponent(ip)).then(r=>{if(r){$('#fip').value='';toast('המסך נוסף, מתחיל להעתיק סרטונים')}});
 }
+function cal(ip,d){ api('/api/cal?ip='+encodeURIComponent(ip)+'&d='+d); }
 function rmF(ip){ if(confirm('לנתק את '+ip+' מהסנכרון? הסרטונים שכבר הועתקו יישארו בו.'))api('/api/removefollower?ip='+encodeURIComponent(ip)); }
 function act(a,i){
   const v=S.videos[i], q='?name='+encodeURIComponent(v.name);

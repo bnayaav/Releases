@@ -123,7 +123,18 @@ public class MainActivity extends Activity {
         return followPos + (SystemClock.elapsedRealtime() - followRef);
     }
 
-    /** Called ~1.4x/sec on follower devices with the main device's playback position. */
+    private double diffAvg = 0;
+    private boolean seekCheck = false;
+    private long seekAt = 0;
+    private boolean haveAvg = false;
+
+    private boolean canSpeed() { return Build.VERSION.SDK_INT >= 23; }
+
+    /** Learned delay between seekTo() and the picture actually being there. */
+    private long seekLead() { return getSharedPreferences("sync", MODE_PRIVATE).getLong("lead", 150); }
+    private void setSeekLead(long v) { getSharedPreferences("sync", MODE_PRIVATE).edit().putLong("lead", v).apply(); }
+
+    /** Called ~3x/sec on follower devices with the main device's playback position. */
     public void follow(String name, long pos, long localRef, boolean masterPlaying) {
         if (!store.isFollower()) return;
         File f = store.file(name);
@@ -133,35 +144,54 @@ public class MainActivity extends Activity {
         followRef = localRef;
         if (!name.equals(Player.current)) {
             center.setVisibility(View.GONE);
+            haveAvg = false;
+            seekCheck = false;
             playByName(name);
             return;
         }
         if (!prepared || !video.isPlaying()) return;
         long now = SystemClock.elapsedRealtime();
-        long target = followTarget();
         long dur = video.getDuration();
-        long local = video.getCurrentPosition();
-        long diff = local - target;
+        long target = followTarget();
+        long diff = video.getCurrentPosition() - target;
         if (dur > 0) {
             while (diff > dur / 2) diff -= dur;
             while (diff < -dur / 2) diff += dur;
             target = ((target % dur) + dur) % dur;
         }
-        if (Math.abs(diff) > 350) {
-            if (now - lastSeek > 3000) {
-                lastSeek = now;
-                setSpeed(1f);
-                video.seekTo((int) Math.min(Math.max(0, target + 120), Math.max(0, dur - 50)));
-            }
-        } else if (Math.abs(diff) > 35) {
-            setSpeed(diff > 0 ? 0.96f : 1.04f);
-        } else {
+
+        // Right after a seek: measure where we landed and learn the seek delay.
+        if (seekCheck) {
+            if (now - seekAt < 900) return;
+            seekCheck = false;
+            long lead = seekLead() - (long) (diff * 0.7);
+            setSeekLead(Math.max(0, Math.min(1500, lead)));
+            haveAvg = false;
+        }
+
+        diffAvg = haveAvg ? diffAvg * 0.6 + diff * 0.4 : diff;
+        haveAvg = true;
+        double d = diffAvg;
+
+        long seekThreshold = canSpeed() ? 700 : 70;
+        if (Math.abs(d) > seekThreshold && now - lastSeek > 1500) {
+            lastSeek = now;
+            seekAt = now;
+            seekCheck = true;
             setSpeed(1f);
+            long to = target + seekLead();
+            if (dur > 0) to = Math.min(Math.max(0, to), dur - 50);
+            video.seekTo((int) to);
+            return;
+        }
+        if (canSpeed()) {
+            if (Math.abs(d) < 12) setSpeed(1f);
+            else setSpeed((float) Math.max(0.9, Math.min(1.1, 1.0 - d / 1500.0)));
         }
     }
 
     private void setSpeed(float s) {
-        if (Build.VERSION.SDK_INT < 23 || Math.abs(s - speed) < 0.001f) return;
+        if (Build.VERSION.SDK_INT < 23 || Math.abs(s - speed) < 0.004f) return;
         MediaPlayer mp = video.player();
         if (mp == null) return;
         try {
@@ -292,10 +322,15 @@ public class MainActivity extends Activity {
         video.setVideoSize(mp.getVideoWidth(), mp.getVideoHeight());
         if (store.isFollower() && Player.current != null && Player.current.equals(followName)
                 && SyncClient.masterOnline()) {
-            long t = followTarget() + 150;
+            long t = followTarget() + seekLead();
             int dur = mp.getDuration();
             if (dur > 0) t = t % dur;
-            if (t > 200) { mp.seekTo((int) t); lastSeek = SystemClock.elapsedRealtime(); }
+            if (t > 200) {
+                mp.seekTo((int) t);
+                lastSeek = seekAt = SystemClock.elapsedRealtime();
+                seekCheck = true;
+                haveAvg = false;
+            }
         }
         video.start();
     }
