@@ -106,7 +106,7 @@
   <div class="fbanner fol-only">
     <b id="fTitle">🔗 מסך משני</b>
     <span id="fState">—</span>
-    <span>העלאה ועריכה של סרטונים נעשות רק בפנל של המסך הראשי.</span>
+    <a id="goMain" class="btn pri" style="display:block;text-align:center;text-decoration:none;margin-top:12px">⬆ להעלאת סרטונים – פתח את הפנל של המסך הראשי</a>
     <button class="btn" style="margin-top:12px;width:100%" onclick="if(confirm('להפוך את המכשיר הזה לראשי ולהפסיק סנכרון?'))api('/api/settings?role=main')">הפוך למכשיר ראשי</button>
   </div>
 
@@ -205,6 +205,8 @@ function render(){
   const fol=S.role==='follower';
   document.body.classList.toggle('follower',fol);
   $('#libTitle').textContent=fol?'הסרטונים במסך הזה (מתקבלים מהמסך הראשי)':'ספריית הסרטונים · מסך ראשי';
+  if(fol){const g=$('#goMain');g.href='http://'+S.master+':8080';g.style.opacity=S.masterOnline?1:.5;
+    g.textContent=S.masterOnline?'⬆ להעלאת סרטונים – פתח את הפנל של המסך הראשי':'המסך הראשי ('+S.master+') לא מחובר כרגע – צריך להדליק אותו כדי להעלות'}
   if(fol)$('#fTitle').textContent=S.following?'🔗 מסך משני · מסונכרן למסך הראשי':'🎬 מסך משני · תוכן נפרד (מנוהל מהמסך הראשי)';
   if(fol)$('#fState').textContent=(S.masterOnline?'מחובר למסך הראשי '+S.master:'אין חיבור למסך הראשי '+S.master+' · ממשיך לנגן לבד')+(S.syncState?' · '+S.syncState:'');
   const F=S.followers||[];
