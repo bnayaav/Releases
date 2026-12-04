@@ -120,15 +120,32 @@ public final class WebServer {
                 o.put("cal", Followers.cal(remote));
                 o.put("mute", store.muted());
                 o.put("fit", store.fit());
+                JSONObject conf = Followers.get(remote);
+                boolean own = "own".equals(conf.optString("mode"));
+                o.put("follow", !own);
                 JSONArray vids = new JSONArray();
-                Set<String> off = store.disabled();
-                for (String n : store.all()) {
-                    File f = store.file(n);
-                    JSONObject v = new JSONObject();
-                    v.put("name", n);
-                    v.put("size", f != null ? f.length() : 0);
-                    v.put("on", !off.contains(n));
-                    vids.put(v);
+                if (own) {
+                    JSONArray l = conf.optJSONArray("list");
+                    for (int i = 0; l != null && i < l.length(); i++) {
+                        String n = l.optString(i);
+                        File f = store.file(n);
+                        if (f == null || !f.exists()) continue;
+                        JSONObject v = new JSONObject();
+                        v.put("name", n);
+                        v.put("size", f.length());
+                        v.put("on", true);
+                        vids.put(v);
+                    }
+                } else {
+                    Set<String> off = store.disabled();
+                    for (String n : store.all()) {
+                        File f = store.file(n);
+                        JSONObject v = new JSONObject();
+                        v.put("name", n);
+                        v.put("size", f != null ? f.length() : 0);
+                        v.put("on", !off.contains(n));
+                        vids.put(v);
+                    }
                 }
                 o.put("videos", vids);
                 sendJson(out, o);
@@ -165,6 +182,7 @@ public final class WebServer {
         switch (path) {
             case "/api/delete":
                 store.delete(name);
+                Followers.forgetVideo(name);
                 Player.reload(ctx);
                 break;
             case "/api/enable":
@@ -209,6 +227,25 @@ public final class WebServer {
                 int d = 0;
                 try { d = Integer.parseInt(opt(q, "d", "0")); } catch (NumberFormatException ignored) {}
                 Followers.addCal(opt(q, "ip", ""), d);
+                break;
+            }
+            case "/api/fmode": {
+                Followers.set(opt(q, "ip", ""), "mode", "own".equals(q.get("mode")) ? "own" : "sync");
+                break;
+            }
+            case "/api/flabel": {
+                String l = opt(q, "label", "").trim();
+                Followers.set(opt(q, "ip", ""), "label", l.length() > 40 ? l.substring(0, 40) : l);
+                break;
+            }
+            case "/api/flist": {
+                JSONArray a = new JSONArray(body);
+                JSONArray clean = new JSONArray();
+                for (int i = 0; i < a.length(); i++) {
+                    File f = store.file(a.getString(i));
+                    if (f != null && f.exists()) clean.put(f.getName());
+                }
+                Followers.set(opt(q, "ip", ""), "list", clean);
                 break;
             }
             case "/api/removefollower": {
@@ -294,35 +331,60 @@ public final class WebServer {
         o.put("master", store.master());
         o.put("syncState", SyncClient.state);
         o.put("masterOnline", SyncClient.masterOnline());
+        o.put("following", SyncClient.following);
         o.put("followers", Followers.list());
         return o;
     }
 
-    /** Follower screens known to this main device. */
+    /** Follower screens known to this main device, with their per-screen configuration. */
     static final class Followers {
         private static final Map<String, JSONObject> m = new java.util.LinkedHashMap<>();
         private static android.content.SharedPreferences prefs;
+        private static final String[] PERSIST = {"cal", "mode", "list", "label"};
 
         static synchronized void init(Context c) {
             if (prefs != null) return;
             prefs = c.getSharedPreferences("followers", Context.MODE_PRIVATE);
             for (Map.Entry<String, ?> e : prefs.getAll().entrySet()) {
                 JSONObject o = blank(e.getKey());
-                try { if (e.getValue() instanceof Integer) o.put("cal", (Integer) e.getValue()); } catch (Exception ignored) {}
+                try {
+                    Object v = e.getValue();
+                    if (v instanceof Integer) o.put("cal", (Integer) v);
+                    else if (v instanceof String) {
+                        JSONObject saved = new JSONObject((String) v);
+                        for (String k : PERSIST) if (saved.has(k)) o.put(k, saved.get(k));
+                    }
+                } catch (Exception ignored) {}
                 m.put(e.getKey(), o);
             }
         }
 
         private static JSONObject blank(String ip) {
             JSONObject o = new JSONObject();
-            try { o.put("ip", ip); o.put("seen", 0L); o.put("cal", 0); } catch (Exception ignored) {}
+            try {
+                o.put("ip", ip); o.put("seen", 0L); o.put("cal", 0);
+                o.put("mode", "sync"); o.put("list", new JSONArray()); o.put("label", "");
+            } catch (Exception ignored) {}
             return o;
         }
 
+        private static void persist(String ip) {
+            JSONObject o = m.get(ip);
+            if (o == null || prefs == null) return;
+            JSONObject save = new JSONObject();
+            try { for (String k : PERSIST) save.put(k, o.get(k)); } catch (Exception ignored) {}
+            prefs.edit().remove(ip).putString(ip, save.toString()).apply();
+        }
+
         static synchronized void add(String ip) {
-            if (m.containsKey(ip)) return;
+            if (ip == null || ip.isEmpty() || m.containsKey(ip)) return;
             m.put(ip, blank(ip));
-            if (prefs != null) prefs.edit().putInt(ip, 0).apply();
+            persist(ip);
+        }
+
+        static synchronized JSONObject get(String ip) {
+            JSONObject o = m.get(ip);
+            try { return o == null ? blank(ip) : new JSONObject(o.toString()); } catch (Exception e) { return blank(ip); }
         }
 
         static synchronized int cal(String ip) {
@@ -335,7 +397,28 @@ public final class WebServer {
             JSONObject o = m.get(ip);
             int v = Math.max(-2000, Math.min(2000, o.optInt("cal", 0) + delta));
             try { o.put("cal", v); } catch (Exception ignored) {}
-            if (prefs != null) prefs.edit().putInt(ip, v).apply();
+            persist(ip);
+        }
+
+        static synchronized void set(String ip, String key, Object value) {
+            add(ip);
+            try { m.get(ip).put(key, value); } catch (Exception ignored) {}
+            persist(ip);
+        }
+
+        /** Drops a deleted video from every screen's own list. */
+        static synchronized void forgetVideo(String name) {
+            for (String ip : new ArrayList<>(m.keySet())) {
+                JSONArray l = m.get(ip).optJSONArray("list");
+                if (l == null) continue;
+                JSONArray nl = new JSONArray();
+                boolean changed = false;
+                for (int i = 0; i < l.length(); i++) {
+                    String n = l.optString(i);
+                    if (n.equals(name)) changed = true; else nl.put(n);
+                }
+                if (changed) set(ip, "list", nl);
+            }
         }
 
         static synchronized void remove(String ip) {

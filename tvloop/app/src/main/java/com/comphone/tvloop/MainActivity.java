@@ -190,6 +190,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    public void stopFollowing() {
+        followName = null;
+        seekCheck = false;
+        haveAvg = false;
+        setSpeed(1f);
+    }
+
     private void setSpeed(float s) {
         if (Build.VERSION.SDK_INT < 23 || Math.abs(s - speed) < 0.004f) return;
         MediaPlayer mp = video.player();

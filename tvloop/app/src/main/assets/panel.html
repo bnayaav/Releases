@@ -104,7 +104,7 @@
   <div class="off-banner" id="offline">אין חיבור למסך. ודא שהטלפון והמסך על אותה רשת Wi‑Fi.</div>
 
   <div class="fbanner fol-only">
-    <b>🔗 מסך משני · מסונכרן למסך הראשי</b>
+    <b id="fTitle">🔗 מסך משני</b>
     <span id="fState">—</span>
     <button class="btn" style="margin-top:12px;width:100%" onclick="if(confirm('להפוך את המכשיר הזה לראשי ולהפסיק סנכרון?'))api('/api/settings?role=main')">הפוך למכשיר ראשי</button>
   </div>
@@ -134,19 +134,19 @@
   </div>
 
   <div class="card">
-    <h2>רשימת הניגון <small id="count"></small></h2>
+    <h2>ספריית הסרטונים · מסך ראשי <small id="count"></small></h2>
     <div id="list"><div class="empty">טוען…</div></div>
     <div class="stor" id="stor"></div>
   </div>
 
   <div class="card main-only">
-    <h2>מסכים מסונכרנים <small id="fcount"></small></h2>
+    <h2>מסכים נוספים <small id="fcount"></small></h2>
     <div id="fols"></div>
     <div class="addf">
       <input id="fip" inputmode="decimal" placeholder="192.168.33.__" autocomplete="off">
       <button class="btn pri" onclick="addF()">הוסף מסך</button>
     </div>
-    <div class="hint">מכשיר חדש עם האפליקציה מתחבר לבד תוך כמה שניות (או הכנס כאן את כתובת ה־IP שלו). כיול: אם מסך מסוים מאחר אחרי הראשי לחץ +, אם הוא מקדים לחץ −. כל לחיצה מזיזה 20 אלפיות שנייה.</div>
+    <div class="hint">מכשיר חדש עם האפליקציה מתחבר לבד תוך כמה שניות (או הכנס כאן את כתובת ה־IP שלו). לכל מסך בוחרים: "מסונכרן לראשי" – מציג בדיוק מה שמוצג כאן באותו רגע, או "תוכן נפרד" – רשימת סרטונים משלו מתוך הספרייה. סרטון מושבת (⏸) לא יוצג במסך הראשי אבל אפשר לשייך אותו למסכים אחרים. כיול (רק במצב מסונכרן): מסך מאחר לוחצים +, מקדים לוחצים −.</div>
   </div>
 
   <div class="card">
@@ -163,6 +163,13 @@
       <div class="l"><b>תצוגה</b><span>שמירה על יחס או מילוי כל המסך</span></div>
       <div class="seg"><button data-fit="fit">מלא יחס</button><button data-fit="fill">מתיחה</button></div>
     </div>
+  </div>
+</div>
+<div id="ed" style="display:none;position:fixed;inset:0;background:#000a;z-index:8;align-items:flex-end;justify-content:center">
+  <div class="card" style="width:100%;max-width:640px;max-height:88vh;display:flex;flex-direction:column;margin:0;border-radius:20px 20px 0 0">
+    <h2><span id="edTitle"></span><button class="ic" onclick="edClose()">✕</button></h2>
+    <div id="edBody" style="overflow:auto;flex:1"></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" onclick="edSave()">שמור</button><button class="btn" onclick="edClose()">ביטול</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -196,23 +203,32 @@ function render(){
   if(!S)return;
   const fol=S.role==='follower';
   document.body.classList.toggle('follower',fol);
+  if(fol)$('#fTitle').textContent=S.following?'🔗 מסך משני · מסונכרן למסך הראשי':'🎬 מסך משני · תוכן נפרד (מנוהל מהמסך הראשי)';
   if(fol)$('#fState').textContent=(S.masterOnline?'מחובר למסך הראשי '+S.master:'אין חיבור למסך הראשי '+S.master+' · ממשיך לנגן לבד')+(S.syncState?' · '+S.syncState:'');
   const F=S.followers||[];
   $('#fcount').textContent=F.length?F.filter(f=>f.online).length+' מתוך '+F.length+' מחוברים':'';
-  $('#fols').innerHTML=F.length?F.map(f=>`
-    <div class="fol">
+  $('#fols').innerHTML=F.length?F.map(f=>{
+    const ip=esc(f.ip), own=f.mode==='own', n=(f.list||[]).length;
+    return `
+    <div class="fol" style="flex-wrap:wrap">
       <span class="dot ${f.online?'on':''}"></span>
       <div class="info">
-        <div class="nm">${esc(f.dev||'מסך משני')} <span style="color:var(--mut);font-weight:400;font-size:13px;direction:ltr;display:inline-block">${esc(f.ip)}</span></div>
+        <div class="nm" onclick="lbl('${ip}')" style="cursor:pointer">${esc(f.label||f.dev||'מסך משני')} ✎ <span style="color:var(--mut);font-weight:400;font-size:13px;direction:ltr;display:inline-block">${ip}</span></div>
         <div class="mt">${f.online?esc(f.state||'מתחבר…'):'לא מחובר'}${f.online&&f.playing?' · '+esc(f.playing):''}</div>
-        <div class="cal">
-          <button class="ic" onclick="cal('${esc(f.ip)}',-20)" title="המסך הזה מקדים">−</button>
-          <span>כיול: <b dir="ltr">${(f.cal>0?'+':'')+(f.cal||0)} ms</b></span>
-          <button class="ic" onclick="cal('${esc(f.ip)}',20)" title="המסך הזה מאחר">+</button>
-        </div>
       </div>
-      <button class="ic del" title="נתק" onclick="rmF('${esc(f.ip)}')">✕</button>
-    </div>`).join(''):'<div class="empty" style="padding:8px">עוד לא הוספת מסכים משניים</div>';
+      <button class="ic del" title="נתק" onclick="rmF('${ip}')">✕</button>
+      <div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+        <div class="seg">
+          <button class="${own?'':'on'}" onclick="fmode('${ip}','sync')">מסונכרן לראשי</button>
+          <button class="${own?'on':''}" onclick="fmode('${ip}','own')">תוכן נפרד</button>
+        </div>
+        ${own?`<button class="btn" style="flex:none;min-height:40px;padding:8px 14px" onclick="editList('${ip}')">🎬 ${n?n+' סרטונים · ערוך':'בחר סרטונים'}</button>`
+        :`<div class="cal" style="margin:0">
+          <button class="ic" onclick="cal('${ip}',-20)" title="המסך הזה מקדים">−</button>
+          <span>כיול: <b dir="ltr">${(f.cal>0?'+':'')+(f.cal||0)} ms</b></span>
+          <button class="ic" onclick="cal('${ip}',20)" title="המסך הזה מאחר">+</button></div>`}
+      </div>
+    </div>`}).join(''):'<div class="empty" style="padding:8px">עוד לא נוספו מסכים</div>';
   $('#dot').classList.toggle('on',!!S.visible);
   $('#dev').textContent=(S.visible?'מוצג על המסך':'הנגן לא על המסך')+' · '+S.device;
   $('#nowName').textContent=S.playing||'—';
@@ -246,6 +262,36 @@ function addF(){
   const ip=$('#fip').value.trim(); if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){toast('כתובת IP לא תקינה');return}
   api('/api/addfollower?ip='+encodeURIComponent(ip)).then(r=>{if(r){$('#fip').value='';toast('המסך נוסף, מתחיל להעתיק סרטונים')}});
 }
+function fmode(ip,m){ api('/api/fmode?ip='+encodeURIComponent(ip)+'&mode='+m).then(r=>{
+  if(r&&m==='own'){const f=(r.followers||[]).find(x=>x.ip===ip); if(f&&!(f.list||[]).length)editList(ip)}}); }
+function lbl(ip){ const f=(S.followers||[]).find(x=>x.ip===ip); const v=prompt('שם למסך (למשל: טאבלט קופה)',f&&f.label||''); if(v!==null)api('/api/flabel?ip='+encodeURIComponent(ip)+'&label='+encodeURIComponent(v)); }
+let ED=null;
+function editList(ip){
+  const f=(S.followers||[]).find(x=>x.ip===ip); if(!f)return;
+  const sel=(f.list||[]).filter(n=>S.videos.some(v=>v.name===n));
+  ED={ip,sel,title:f.label||f.dev||ip}; drawEd(); $('#ed').style.display='flex';
+}
+function drawEd(){
+  const rest=S.videos.map(v=>v.name).filter(n=>!ED.sel.includes(n));
+  const row=(n,i,on)=>`<div class="vid" style="margin-bottom:8px">
+    <img src="${th(n)}" style="width:84px;height:47px">
+    <div class="info"><div class="nm">${esc(n)}</div></div>
+    ${on?`<button class="ic" ${i===0?'disabled':''} onclick="edMv(${i},-1)">▲</button>
+          <button class="ic" ${i===ED.sel.length-1?'disabled':''} onclick="edMv(${i},1)">▼</button>
+          <button class="ic del" onclick="edRm(${i})">✕</button>`
+        :`<button class="ic play" onclick="edAdd('${encodeURIComponent(n)}')">＋</button>`}
+  </div>`;
+  $('#edTitle').textContent='סרטונים עבור '+ED.title;
+  $('#edBody').innerHTML='<div class="t" style="color:var(--mut);font-size:13px;margin:4px 0 8px">יוצגו במסך הזה, לפי הסדר:</div>'
+    +(ED.sel.length?ED.sel.map((n,i)=>row(n,i,true)).join(''):'<div class="empty" style="padding:10px">לא נבחרו סרטונים</div>')
+    +'<div style="color:var(--mut);font-size:13px;margin:14px 0 8px">להוספה מהספרייה:</div>'
+    +(rest.length?rest.map(n=>row(n,0,false)).join(''):'<div class="empty" style="padding:10px">כל הסרטונים כבר נבחרו</div>');
+}
+function edMv(i,d){const j=i+d;[ED.sel[i],ED.sel[j]]=[ED.sel[j],ED.sel[i]];drawEd()}
+function edRm(i){ED.sel.splice(i,1);drawEd()}
+function edAdd(n){ED.sel.push(decodeURIComponent(n));drawEd()}
+function edSave(){api('/api/flist?ip='+encodeURIComponent(ED.ip),JSON.stringify(ED.sel)).then(r=>{if(r){toast('נשמר. המסך מעתיק את הסרטונים');edClose()}})}
+function edClose(){$('#ed').style.display='none';ED=null}
 function cal(ip,d){ api('/api/cal?ip='+encodeURIComponent(ip)+'&d='+d); }
 function rmF(ip){ if(confirm('לנתק את '+ip+' מהסנכרון? הסרטונים שכבר הועתקו יישארו בו.'))api('/api/removefollower?ip='+encodeURIComponent(ip)); }
 function act(a,i){

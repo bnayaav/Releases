@@ -44,6 +44,11 @@ public final class Player {
         }
     }
 
+    /** Follower in "own content" mode: play our own list independently at normal speed. */
+    public static void ownLoop(Context c) {
+        run(() -> { MainActivity a = MainActivity.instance; if (a != null) a.stopFollowing(); });
+    }
+
     public static void next(Context c) {
         run(() -> { MainActivity a = MainActivity.instance; if (a != null) a.playNext(); });
     }

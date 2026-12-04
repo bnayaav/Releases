@@ -34,6 +34,7 @@ public final class SyncClient {
 
     public static volatile String state = "";
     public static volatile long lastOk = 0;
+    public static volatile boolean following = true;
 
     private final Object dlLock = new Object();
     private volatile boolean downloading;
@@ -126,7 +127,7 @@ public final class SyncClient {
         if (changed) Player.reload(ctx);
 
         if (!missing.isEmpty()) {
-            String now = j.isNull("playing") ? "" : j.optString("playing");
+            String now = j.isNull("playing") || !j.optBoolean("follow", true) ? "" : j.optString("playing");
             // What the main screen shows right now first, then smallest first so screens fill up fast.
             java.util.Collections.sort(missing, (a, b) -> {
                 boolean ca = now.equals(a.optString("name")), cb = now.equals(b.optString("name"));
@@ -140,7 +141,10 @@ public final class SyncClient {
 
         // Follow playback.
         String playing = j.isNull("playing") ? null : j.getString("playing");
-        if (playing != null) {
+        following = j.optBoolean("follow", true);
+        if (!following) {
+            Player.ownLoop(ctx);
+        } else if (playing != null) {
             long pos = j.getLong("pos");
             // local time at which master was at `pos`, shifted by this screen's manual calibration
             long localRef = j.getLong("t") - offset - j.optLong("cal", 0);
