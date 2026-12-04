@@ -106,6 +106,7 @@
   <div class="fbanner fol-only">
     <b id="fTitle">🔗 מסך משני</b>
     <span id="fState">—</span>
+    <span>העלאה ועריכה של סרטונים נעשות רק בפנל של המסך הראשי.</span>
     <button class="btn" style="margin-top:12px;width:100%" onclick="if(confirm('להפוך את המכשיר הזה לראשי ולהפסיק סנכרון?'))api('/api/settings?role=main')">הפוך למכשיר ראשי</button>
   </div>
 
@@ -134,7 +135,7 @@
   </div>
 
   <div class="card">
-    <h2>ספריית הסרטונים · מסך ראשי <small id="count"></small></h2>
+    <h2><span id="libTitle">ספריית הסרטונים · מסך ראשי</span> <small id="count"></small></h2>
     <div id="list"><div class="empty">טוען…</div></div>
     <div class="stor" id="stor"></div>
   </div>
@@ -203,6 +204,7 @@ function render(){
   if(!S)return;
   const fol=S.role==='follower';
   document.body.classList.toggle('follower',fol);
+  $('#libTitle').textContent=fol?'הסרטונים במסך הזה (מתקבלים מהמסך הראשי)':'ספריית הסרטונים · מסך ראשי';
   if(fol)$('#fTitle').textContent=S.following?'🔗 מסך משני · מסונכרן למסך הראשי':'🎬 מסך משני · תוכן נפרד (מנוהל מהמסך הראשי)';
   if(fol)$('#fState').textContent=(S.masterOnline?'מחובר למסך הראשי '+S.master:'אין חיבור למסך הראשי '+S.master+' · ממשיך לנגן לבד')+(S.syncState?' · '+S.syncState:'');
   const F=S.followers||[];
