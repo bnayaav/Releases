@@ -129,7 +129,8 @@ function install(){
   post('/api/install',{ips});
 }
 function add(){const ip=$('#ip').value.trim(); if(!ip)return; checked.add(ip); post('/api/add',{ip}); $('#ip').value=''}
-async function refresh(){try{S=await (await fetch('/api/state')).json();render()}catch(e){$('#sub').textContent='החיבור לתוכנה נסגר'}}
+async function refresh(){try{S=await (await fetch('/api/state')).json();render()}catch(e){$('#sub').innerHTML='<b style="color:var(--bad)">התוכנה נסגרה – סגור את החלון והפעל את ComPhoneTVLoop-Manager.exe מחדש</b>';document.querySelectorAll('button').forEach(b=>b.disabled=true)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 refresh(); setInterval(refresh,1500);
 setInterval(()=>{if(!S||(!S.scanning&&!S.busy))post('/api/scan')},30000);
 </script>

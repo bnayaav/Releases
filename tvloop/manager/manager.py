@@ -394,7 +394,8 @@ def watchdog():
     # Exit when the window has been closed for a while.
     while True:
         time.sleep(10)
-        if state["last_ping"] and time.time() - state["last_ping"] > 45 and not state["busy"]:
+        # Browsers throttle timers in minimized windows, so allow a long gap before quitting.
+        if state["last_ping"] and time.time() - state["last_ping"] > 1800 and not state["busy"]:
             os._exit(0)
 
 
