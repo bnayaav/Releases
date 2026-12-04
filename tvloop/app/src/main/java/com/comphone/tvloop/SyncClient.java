@@ -181,8 +181,8 @@ public final class SyncClient {
 
     private void download(String name, long size, int idx, int total) throws Exception {
         String clean = Store.clean(name);
-        File part = new File(store.dir, clean + ".part");
-        File fin = new File(store.dir, clean);
+        File part = new File(store.dir(), clean + ".part");
+        File fin = new File(store.dir(), clean);
         HttpURLConnection c = (HttpURLConnection) new URL(base() + "/dl?name=" + enc(name)).openConnection();
         c.setConnectTimeout(5000);
         c.setReadTimeout(30_000);

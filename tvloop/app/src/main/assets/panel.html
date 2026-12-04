@@ -103,11 +103,13 @@
 
   <div class="off-banner" id="offline">אין חיבור למסך. ודא שהטלפון והמסך על אותה רשת Wi‑Fi.</div>
 
-  <div class="fbanner fol-only">
-    <b id="fTitle">🔗 מסך משני</b>
-    <span id="fState">—</span>
-    <a id="goMain" class="btn pri" style="display:block;text-align:center;text-decoration:none;margin-top:12px">⬆ להעלאת סרטונים – פתח את הפנל של המסך הראשי</a>
-    <button class="btn" style="margin-top:12px;width:100%" onclick="if(confirm('להפוך את המכשיר הזה לראשי ולהפסיק סנכרון?'))api('/api/settings?role=main')">הפוך למכשיר ראשי</button>
+  <div class="card">
+    <h2>מצב המסך הזה</h2>
+    <div class="seg" style="width:100%">
+      <button id="mSolo" style="flex:1;padding:13px" onclick="goSolo()">🎬 לבד – התוכן של המסך הזה</button>
+      <button id="mSync" style="flex:1;padding:13px" onclick="goSync()">🔗 סנכרון לסטיק</button>
+    </div>
+    <div class="hint" id="modeHint"></div>
   </div>
 
   <div class="card">
@@ -135,19 +137,19 @@
   </div>
 
   <div class="card">
-    <h2><span id="libTitle">ספריית הסרטונים · מסך ראשי</span> <small id="count"></small></h2>
+    <h2><span id="libTitle">הסרטונים במסך הזה</span> <small id="count"></small></h2>
     <div id="list"><div class="empty">טוען…</div></div>
     <div class="stor" id="stor"></div>
   </div>
 
   <div class="card main-only">
-    <h2>מסכים נוספים <small id="fcount"></small></h2>
+    <h2>מסכים אחרים ברשת <small id="fcount"></small></h2>
     <div id="fols"></div>
     <div class="addf">
       <input id="fip" inputmode="decimal" placeholder="192.168.33.__" autocomplete="off">
       <button class="btn pri" onclick="addF()">הוסף מסך</button>
     </div>
-    <div class="hint">מכשיר חדש עם האפליקציה מתחבר לבד תוך כמה שניות (או הכנס כאן את כתובת ה־IP שלו). לכל מסך בוחרים: "מסונכרן לראשי" – מציג בדיוק מה שמוצג כאן באותו רגע, או "תוכן נפרד" – רשימת סרטונים משלו מתוך הספרייה. סרטון מושבת (⏸) לא יוצג במסך הראשי אבל אפשר לשייך אותו למסכים אחרים. כיול (רק במצב מסונכרן): מסך מאחר לוחצים +, מקדים לוחצים −.</div>
+    <div class="hint">מכשיר חדש עם האפליקציה מתחבר לבד תוך כמה שניות (או הכנס כאן את כתובת ה־IP שלו). "סנכרון לכאן" – המסך מציג בדיוק מה שמוצג כאן באותו רגע. "לבד" – המסך מנגן את מה שהועלה אליו בפנל שלו (כפתור "פנל"). כיול במצב סנכרון: מסך מאחר לוחצים +, מקדים לוחצים −.</div>
   </div>
 
   <div class="card">
@@ -204,35 +206,37 @@ function render(){
   if(!S)return;
   const fol=S.role==='follower';
   document.body.classList.toggle('follower',fol);
-  $('#libTitle').textContent=fol?'הסרטונים במסך הזה (מתקבלים מהמסך הראשי)':'ספריית הסרטונים · מסך ראשי';
-  if(fol){const g=$('#goMain');g.href='http://'+S.master+':8080';g.style.opacity=S.masterOnline?1:.5;
-    g.textContent=S.masterOnline?'⬆ להעלאת סרטונים – פתח את הפנל של המסך הראשי':'המסך הראשי ('+S.master+') לא מחובר כרגע – צריך להדליק אותו כדי להעלות'}
-  if(fol)$('#fTitle').textContent=S.following?'🔗 מסך משני · מסונכרן למסך הראשי':'🎬 מסך משני · תוכן נפרד (מנוהל מהמסך הראשי)';
-  if(fol)$('#fState').textContent=(S.masterOnline?'מחובר למסך הראשי '+S.master:'אין חיבור למסך הראשי '+S.master+' · ממשיך לנגן לבד')+(S.syncState?' · '+S.syncState:'');
+  $('#libTitle').textContent=fol?'הסרטונים במסך הזה (מתקבלים מהסטיק)':'הסרטונים במסך הזה';
+  $('#mSolo').classList.toggle('on',!fol); $('#mSync').classList.toggle('on',fol);
+  $('#modeHint').textContent=fol
+    ?(S.masterOnline?'מציג בדיוק מה שיש במסך הראשי ('+S.master+'), באותו רגע.':'אין חיבור למסך הראשי ('+S.master+') – ממשיך לנגן לבד עד שיחזור.')+(S.syncState?' · '+S.syncState:'')
+    :'המסך מנגן את הסרטונים שהעלית כאן, ברשימה ובסדר שלו. הסרטונים של מצב לבד נשמרים גם כשעוברים לסנכרון.';
   const F=S.followers||[];
   $('#fcount').textContent=F.length?F.filter(f=>f.online).length+' מתוך '+F.length+' מחוברים':'';
-  $('#fols').innerHTML=F.length?F.map(f=>{
-    const ip=esc(f.ip), own=f.mode==='own', n=(f.list||[]).length;
+  const P=(S.peers||[]).filter(p=>!F.some(f=>f.ip===p.ip)&&p.ip!==S.me);
+  const all=F.map(f=>Object.assign({synced:true},f)).concat(P.map(p=>({ip:p.ip,synced:false,online:true,state:p.count+' סרטונים משלו'})));
+  $('#fcount').textContent=all.length?all.length+' מסכים':'';
+  $('#fols').innerHTML=all.length?all.map(f=>{
+    const ip=esc(f.ip);
     return `
     <div class="fol" style="flex-wrap:wrap">
       <span class="dot ${f.online?'on':''}"></span>
       <div class="info">
-        <div class="nm" onclick="lbl('${ip}')" style="cursor:pointer">${esc(f.label||f.dev||'מסך משני')} ✎ <span style="color:var(--mut);font-weight:400;font-size:13px;direction:ltr;display:inline-block">${ip}</span></div>
-        <div class="mt">${f.online?esc(f.state||'מתחבר…'):'לא מחובר'}${f.online&&f.playing?' · '+esc(f.playing):''}</div>
+        <div class="nm" ${f.synced?`onclick="lbl('${ip}')" style="cursor:pointer"`:''}>${esc(f.label||f.dev||'מסך')}${f.synced?' ✎':''} <span style="color:var(--mut);font-weight:400;font-size:13px;direction:ltr;display:inline-block">${ip}</span></div>
+        <div class="mt">${f.online?esc(f.state||'מתחבר…'):'לא מחובר'}${f.synced&&f.online&&f.playing?' · '+esc(f.playing):''}</div>
       </div>
-      <button class="ic del" title="נתק" onclick="rmF('${ip}')">✕</button>
+      <a class="btn" style="flex:none;min-height:40px;padding:8px 14px;text-decoration:none" href="http://${ip}:8080" target="_blank">פנל</a>
       <div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
         <div class="seg">
-          <button class="${own?'':'on'}" onclick="fmode('${ip}','sync')">מסונכרן לראשי</button>
-          <button class="${own?'on':''}" onclick="fmode('${ip}','own')">תוכן נפרד</button>
+          <button class="${f.synced?'':'on'}" onclick="${f.synced?`setSolo('${ip}')`:''}">לבד</button>
+          <button class="${f.synced?'on':''}" onclick="${f.synced?'':`setSync('${ip}')`}">סנכרון לכאן</button>
         </div>
-        ${own?`<button class="btn" style="flex:none;min-height:40px;padding:8px 14px" onclick="editList('${ip}')">🎬 ${n?n+' סרטונים · ערוך':'בחר סרטונים'}</button>`
-        :`<div class="cal" style="margin:0">
+        ${f.synced?`<div class="cal" style="margin:0">
           <button class="ic" onclick="cal('${ip}',-20)" title="המסך הזה מקדים">−</button>
           <span>כיול: <b dir="ltr">${(f.cal>0?'+':'')+(f.cal||0)} ms</b></span>
-          <button class="ic" onclick="cal('${ip}',20)" title="המסך הזה מאחר">+</button></div>`}
+          <button class="ic" onclick="cal('${ip}',20)" title="המסך הזה מאחר">+</button></div>`:''}
       </div>
-    </div>`}).join(''):'<div class="empty" style="padding:8px">עוד לא נוספו מסכים</div>';
+    </div>`}).join(''):'<div class="empty" style="padding:8px">לא נמצאו מסכים נוספים ברשת</div>';
   $('#dot').classList.toggle('on',!!S.visible);
   $('#dev').textContent=(S.visible?'מוצג על המסך':'הנגן לא על המסך')+' · '+S.device;
   $('#nowName').textContent=S.playing||'—';
@@ -266,6 +270,17 @@ function addF(){
   const ip=$('#fip').value.trim(); if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){toast('כתובת IP לא תקינה');return}
   api('/api/addfollower?ip='+encodeURIComponent(ip)).then(r=>{if(r){$('#fip').value='';toast('המסך נוסף, מתחיל להעתיק סרטונים')}});
 }
+function goSolo(){ if(S.role!=='follower')return; api('/api/settings?role=main').then(r=>r&&toast('המסך עבר למצב לבד')); }
+function goSync(){
+  if(S.role==='follower')return;
+  const c=(S.peers||[]).filter(p=>p.count>0&&p.role!=='follower'&&p.ip!==S.me);
+  let ip=c.length===1?c[0].ip:prompt('כתובת ה-IP של המסך הראשי'+(c.length?' (נמצאו: '+c.map(p=>p.ip).join(', ')+')':''),c[0]?c[0].ip:'');
+  if(!ip)return; ip=ip.trim();
+  if(!confirm('לסנכרן את המסך הזה ל-'+ip+'? הסרטונים של מצב "לבד" יישמרו ויחזרו כשתחזור ללבד.'))return;
+  api('/api/settings?role=follower&master='+encodeURIComponent(ip)).then(r=>r&&toast('מסתנכרן ל-'+ip));
+}
+function setSync(ip){ api('/api/addfollower?ip='+encodeURIComponent(ip)).then(r=>r&&toast('המסך מסתנכרן')); }
+function setSolo(ip){ if(confirm('להעביר את '+ip+' למצב לבד? הוא יחזור לנגן את הסרטונים שהועלו אליו ישירות.'))api('/api/removefollower?ip='+encodeURIComponent(ip)); }
 function fmode(ip,m){ api('/api/fmode?ip='+encodeURIComponent(ip)+'&mode='+m).then(r=>{
   if(r&&m==='own'){const f=(r.followers||[]).find(x=>x.ip===ip); if(f&&!(f.list||[]).length)editList(ip)}}); }
 function lbl(ip){ const f=(S.followers||[]).find(x=>x.ip===ip); const v=prompt('שם למסך (למשל: טאבלט קופה)',f&&f.label||''); if(v!==null)api('/api/flabel?ip='+encodeURIComponent(ip)+'&label='+encodeURIComponent(v)); }

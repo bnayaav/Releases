@@ -121,7 +121,7 @@ public final class WebServer {
                 o.put("mute", store.muted());
                 o.put("fit", store.fit());
                 JSONObject conf = Followers.get(remote);
-                boolean own = "own".equals(conf.optString("mode"));
+                boolean own = false; // separate content is managed on each screen's own panel
                 o.put("follow", !own);
                 JSONArray vids = new JSONArray();
                 if (own) {
@@ -266,7 +266,7 @@ public final class WebServer {
 
     private void upload(String rawName, long len, InputStream in, OutputStream out) throws Exception {
         if (len <= 0) { sendText(out, 411, "length required"); return; }
-        File base = store.dir;
+        File base = store.dir();
         StatFs fs = new StatFs(base.getAbsolutePath());
         long free = fs.getAvailableBytes();
         if (len > free - 50L * 1024 * 1024) {
@@ -317,7 +317,7 @@ public final class WebServer {
         o.put("watchdog", store.watchdog());
         o.put("fit", store.fit());
         o.put("url", Store.panelUrl());
-        StatFs fs = new StatFs(store.dir.getAbsolutePath());
+        StatFs fs = new StatFs(store.dir().getAbsolutePath());
         o.put("free", fs.getAvailableBytes());
         o.put("total", fs.getTotalBytes());
         o.put("device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE);
@@ -332,6 +332,8 @@ public final class WebServer {
         o.put("syncState", SyncClient.state);
         o.put("masterOnline", SyncClient.masterOnline());
         o.put("following", SyncClient.following);
+        o.put("peers", Discovery.peers());
+        o.put("me", Store.ip() == null ? "" : Store.ip());
         o.put("followers", Followers.list());
         return o;
     }

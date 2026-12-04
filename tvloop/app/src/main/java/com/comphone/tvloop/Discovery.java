@@ -23,6 +23,31 @@ public final class Discovery {
     private volatile boolean running;
     private WifiManager.MulticastLock mlock;
 
+    /** Other screens heard on the network that are not followers: ip -> {ip, count, role, seen}. */
+    private static final java.util.Map<String, long[]> peerSeen = new java.util.HashMap<>();
+    private static final java.util.Map<String, org.json.JSONObject> peers = new java.util.LinkedHashMap<>();
+
+    public static synchronized org.json.JSONArray peers() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        long now = android.os.SystemClock.elapsedRealtime();
+        for (java.util.Map.Entry<String, org.json.JSONObject> e : peers.entrySet()) {
+            long[] t = peerSeen.get(e.getKey());
+            if (t != null && now - t[0] < 15_000) a.put(e.getValue());
+        }
+        return a;
+    }
+
+    private static synchronized void notePeer(String ip, int count, String role) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ip", ip);
+            o.put("count", count);
+            o.put("role", role);
+            peers.put(ip, o);
+            peerSeen.put(ip, new long[]{android.os.SystemClock.elapsedRealtime()});
+        } catch (Exception ignored) {}
+    }
+
     public Discovery(Context c) {
         ctx = c.getApplicationContext();
         store = Store.get(ctx);
@@ -100,6 +125,7 @@ public final class Discovery {
         if (ip.equals(me) || from.equals(me)) return;
         int count;
         try { count = Integer.parseInt(f[2]); } catch (NumberFormatException e) { return; }
+        notePeer(ip, count, f[3]);
         if (count <= 0) return;
         // A follower whose main screen changed address (DHCP) follows it to the new one.
         if (store.isFollower()) {

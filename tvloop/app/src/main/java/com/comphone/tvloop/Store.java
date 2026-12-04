@@ -28,8 +28,12 @@ public final class Store {
     private static Store inst;
     private final Context ctx;
     private final SharedPreferences prefs;
-    public final File dir;
-    public final File thumbs;
+    private final File ownDir, syncDir, ownThumbs, syncThumbs;
+
+    /** Own videos (standalone) and mirrored videos (sync) live apart, so switching never deletes either. */
+    public File dir() { return isFollower() ? syncDir : ownDir; }
+    private File thumbs() { return isFollower() ? syncThumbs : ownThumbs; }
+    private String k(String key) { return isFollower() ? "s_" + key : key; }
 
     public static synchronized Store get(Context c) {
         if (inst == null) inst = new Store(c.getApplicationContext());
@@ -41,12 +45,15 @@ public final class Store {
         prefs = c.getSharedPreferences(P, Context.MODE_PRIVATE);
         File base = c.getExternalFilesDir(null);
         if (base == null) base = c.getFilesDir();
-        dir = new File(base, "videos");
-        thumbs = new File(c.getCacheDir(), "thumbs");
-        dir.mkdirs();
-        thumbs.mkdirs();
-        File[] parts = dir.listFiles((d, n) -> n.endsWith(".part"));
-        if (parts != null) for (File f : parts) f.delete();
+        ownDir = new File(base, "videos");
+        syncDir = new File(base, "synced");
+        ownThumbs = new File(c.getCacheDir(), "thumbs");
+        syncThumbs = new File(c.getCacheDir(), "thumbs_sync");
+        for (File d : new File[]{ownDir, syncDir, ownThumbs, syncThumbs}) {
+            d.mkdirs();
+            File[] parts = d.listFiles((dd, n) -> n.endsWith(".part"));
+            if (parts != null) for (File f : parts) f.delete();
+        }
     }
 
     public static boolean isVideo(String n) {
@@ -73,30 +80,30 @@ public final class Store {
         n = clean(n);
         if (n.isEmpty()) n = "video.mp4";
         if (!isVideo(n)) n = n + ".mp4";
-        if (!new File(dir, n).exists()) return n;
+        if (!new File(dir(), n).exists()) return n;
         int dot = n.lastIndexOf('.');
         String base = n.substring(0, dot), ext = n.substring(dot);
         for (int i = 2; ; i++) {
             String c = base + " (" + i + ")" + ext;
-            if (!new File(dir, c).exists()) return c;
+            if (!new File(dir(), c).exists()) return c;
         }
     }
 
     public File file(String name) {
         String n = clean(name);
         if (n.isEmpty()) return null;
-        File f = new File(dir, n);
-        return f.getParentFile().equals(dir) ? f : null;
+        File f = new File(dir(), n);
+        return f.getParentFile().equals(dir()) ? f : null;
     }
 
     /** All videos in panel order (enabled and disabled). */
     public synchronized List<String> all() {
         List<String> onDisk = new ArrayList<>();
-        File[] fs = dir.listFiles();
+        File[] fs = dir().listFiles();
         if (fs != null) for (File f : fs) if (f.isFile() && isVideo(f.getName())) onDisk.add(f.getName());
         Collections.sort(onDisk, String.CASE_INSENSITIVE_ORDER);
         List<String> out = new ArrayList<>();
-        for (String n : readArr("order")) if (onDisk.contains(n) && !out.contains(n)) out.add(n);
+        for (String n : readArr(k("order"))) if (onDisk.contains(n) && !out.contains(n)) out.add(n);
         for (String n : onDisk) if (!out.contains(n)) out.add(n);
         return out;
     }
@@ -109,7 +116,7 @@ public final class Store {
         return out;
     }
 
-    public synchronized void setOrder(List<String> names) { writeArr("order", names); }
+    public synchronized void setOrder(List<String> names) { writeArr(k("order"), names); }
 
     public synchronized void addToEnd(String name) {
         List<String> o = all();
@@ -118,18 +125,18 @@ public final class Store {
         setOrder(o);
     }
 
-    public synchronized Set<String> disabled() { return new HashSet<>(readArr("disabled")); }
+    public synchronized Set<String> disabled() { return new HashSet<>(readArr(k("disabled"))); }
 
     public synchronized void setEnabled(String name, boolean on) {
         Set<String> s = disabled();
         if (on) s.remove(name); else s.add(name);
-        writeArr("disabled", new ArrayList<>(s));
+        writeArr(k("disabled"), new ArrayList<>(s));
     }
 
     public synchronized boolean delete(String name) {
         File f = file(name);
         boolean ok = f != null && f.exists() && f.delete();
-        new File(thumbs, clean(name) + ".jpg").delete();
+        new File(thumbs(), clean(name) + ".jpg").delete();
         List<String> o = all();
         o.remove(name);
         setOrder(o);
@@ -150,7 +157,7 @@ public final class Store {
     }
 
     public synchronized void setDisabledAll(java.util.Collection<String> names) {
-        writeArr("disabled", new ArrayList<>(names));
+        writeArr(k("disabled"), new ArrayList<>(names));
     }
 
     public String fit() { return prefs.getString("fit", "fit"); }
@@ -159,7 +166,7 @@ public final class Store {
     public File thumb(String name) {
         File v = file(name);
         if (v == null || !v.exists()) return null;
-        File t = new File(thumbs, v.getName() + ".jpg");
+        File t = new File(thumbs(), v.getName() + ".jpg");
         if (t.exists() && t.lastModified() >= v.lastModified()) return t;
         MediaMetadataRetriever r = new MediaMetadataRetriever();
         try {
