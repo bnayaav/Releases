@@ -57,7 +57,7 @@ public class LoopService extends Service {
         sync.start();
         disc = new Discovery(this);
         disc.start();
-        h.postDelayed(watchdog, 15_000);
+        h.postDelayed(watchdog, 10_000);
     }
 
     private void goForeground() {
@@ -89,7 +89,7 @@ public class LoopService extends Service {
                 wakeScreen();
                 Player.launch(LoopService.this);
             }
-            h.postDelayed(this, 20_000);
+            h.postDelayed(this, 10_000);
         }
     };
 

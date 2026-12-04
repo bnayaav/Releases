@@ -95,6 +95,43 @@ public class MainActivity extends Activity {
         reloadPlaylist();
         h.postDelayed(health, 30_000);
         h.post(tick);
+        h.postDelayed(this::askPermissions, 3000);
+    }
+
+    /** Asks (once per launch) for what the player needs to come back to the screen by itself. */
+    private void askPermissions() {
+        if (isFinishing()) return;
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try { requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1); } catch (Throwable ignored) {}
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                    android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            android.net.Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                }
+            } catch (Throwable ignored) {}
+        }
+        if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this) && store.watchdog()) {
+            try {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("חזרה אוטומטית למסך")
+                        .setMessage("כדי שהנגן יחזור לבד למסך אם יוצאים ממנו, צריך לאשר את ההרשאה \"הצגה מעל אפליקציות אחרות\" עבור ComPhone לופ.")
+                        .setPositiveButton("לאישור", (d, w) -> {
+                            try {
+                                startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            } catch (Throwable e) {
+                                startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                            }
+                        })
+                        .setNegativeButton("לא עכשיו", null)
+                        .show();
+            } catch (Throwable ignored) {}
+        }
     }
 
     /** Samples playback position so the panel / followers can read it from other threads. */
