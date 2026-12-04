@@ -242,13 +242,13 @@ function render(){
   $('#nowName').textContent=S.playing||'—';
   const ni=$('#nowImg'); if(S.playing){const u=th(S.playing); if(ni.dataset.u!==u){ni.src=u;ni.dataset.u=u}ni.style.display=''} else {ni.removeAttribute('src');ni.dataset.u='';ni.style.display='none'}
   $('#mute').checked=S.mute; $('#wd').checked=S.watchdog;
-  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.fit===S.fit));
+  document.querySelectorAll('.seg button[data-fit]').forEach(b=>b.classList.toggle('on',b.dataset.fit===S.fit));
   const on=S.videos.filter(v=>v.on), tot=on.reduce((a,v)=>a+(v.dur||0),0);
   $('#count').textContent=S.videos.length?`${on.length} פעילים · סבב ${dur(tot)}`:'';
   const used=S.total-S.free;
   $('#stor').textContent=`נפח פנוי במכשיר: ${sz(S.free)} מתוך ${sz(S.total)}`;
   const L=$('#list');
-  if(!S.videos.length){L.innerHTML='<div class="empty">עוד אין סרטונים. העלה סרטון ראשון והוא יתחיל להתנגן מיד.</div>';return}
+  if(!S.videos.length){L.innerHTML=S.role==='follower'?'<div class="empty">ממתין לסרטונים מהסטיק…</div>':'<div class="empty">עוד אין סרטונים. העלה סרטון ראשון והוא יתחיל להתנגן מיד.</div>';return}
   L.innerHTML=S.videos.map((v,i)=>`
     <div class="vid ${v.on?'':'off'} ${S.playing===v.name?'playing':''}">
       <img loading="lazy" src="${th(v.name)}" alt="">
@@ -326,7 +326,7 @@ function mv(i,d){
 
 $('#mute').onchange=e=>api('/api/settings?mute='+(e.target.checked?1:0));
 $('#wd').onchange=e=>api('/api/settings?watchdog='+(e.target.checked?1:0));
-document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>api('/api/settings?fit='+b.dataset.fit));
+document.querySelectorAll('.seg button[data-fit]').forEach(b=>b.onclick=()=>api('/api/settings?fit='+b.dataset.fit));
 
 // ---------- upload
 const drop=$('#drop'), inp=$('#file');
