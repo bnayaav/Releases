@@ -101,6 +101,14 @@ public final class Discovery {
         int count;
         try { count = Integer.parseInt(f[2]); } catch (NumberFormatException e) { return; }
         if (count <= 0) return;
+        // A follower whose main screen changed address (DHCP) follows it to the new one.
+        if (store.isFollower()) {
+            boolean lost = android.os.SystemClock.elapsedRealtime() - SyncClient.lastOk > 20_000;
+            if (lost && !ip.equals(store.master()) && !"follower".equals(f[3])) {
+                store.setRole("follower", ip);
+            }
+            return;
+        }
         // Only a device that was never configured by hand and has nothing of its own joins automatically.
         if (!"auto".equals(store.role())) return;
         if (!store.all().isEmpty()) return;
