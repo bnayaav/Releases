@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">שומר מסך ילדים</string>
+    <string name="desc">מחזיר את Fully למסך בכל פעם שיוצאים ממנו</string>
+</resources>

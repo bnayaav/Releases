@@ -1,0 +1,63 @@
+name: KidsGuard – build & release APK
+
+on:
+  push:
+    branches: [kids-guard]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Keystore from secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "HAS_KEY=0" >> $GITHUB_ENV; exit 0; fi
+          CLEAN=$(printf '%s' "$KEYSTORE_B64" | sed 's/KEYSTORE_B64//g' | tr -cd 'A-Za-z0-9+/=')
+          printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+          echo "HAS_KEY=1" >> $GITHUB_ENV
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          export KEYSTORE_PASSWORD=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          if [ "$HAS_KEY" = "1" ]; then
+            ./gradlew assembleRelease --no-daemon --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk KidsGuard.apk
+          else
+            ./gradlew assembleDebug --no-daemon --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk KidsGuard.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kidsguard-apk
+          path: KidsGuard.apk
+
+      - name: Publish release (fixed tag kids-guard)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete kids-guard -y --cleanup-tag || true
+          gh release create kids-guard KidsGuard.apk \
+            --target "$GITHUB_SHA" \
+            --title "KidsGuard 1.0.${{ github.run_number }}" \
+            --notes "מחזיר את Fully Kiosk למסך בכל יציאה" \
+            --latest=false
