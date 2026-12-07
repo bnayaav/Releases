@@ -2,7 +2,6 @@ package com.comphone.tvloop;
 
 import android.content.Context;
 import android.os.Build;
-import android.os.StatFs;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -266,8 +265,7 @@ public final class WebServer {
     private void upload(String rawName, long len, InputStream in, OutputStream out) throws Exception {
         if (len <= 0) { sendText(out, 411, "length required"); return; }
         File base = store.dir();
-        StatFs fs = new StatFs(base.getAbsolutePath());
-        long free = fs.getAvailableBytes();
+        long free = base.getUsableSpace();
         if (len > free - 50L * 1024 * 1024) {
             sendText(out, 507, "אין מספיק מקום במכשיר");
             return;
@@ -316,9 +314,8 @@ public final class WebServer {
         o.put("watchdog", store.watchdog());
         o.put("fit", store.fit());
         o.put("url", Store.panelUrl());
-        StatFs fs = new StatFs(store.dir().getAbsolutePath());
-        o.put("free", fs.getAvailableBytes());
-        o.put("total", fs.getTotalBytes());
+        o.put("free", store.dir().getUsableSpace());
+        o.put("total", store.dir().getTotalSpace());
         o.put("device", Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE);
         o.put("uptime", android.os.SystemClock.elapsedRealtime());
         o.put("role", store.isFollower() ? "follower" : "main");
