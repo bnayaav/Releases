@@ -97,7 +97,8 @@ public class LoopService extends Service {
     private void wakeScreen() {
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (pm.isInteractive()) return;
+            boolean on = Build.VERSION.SDK_INT >= 20 ? pm.isInteractive() : pm.isScreenOn();
+            if (on) return;
             PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK
                     | PowerManager.ACQUIRE_CAUSES_WAKEUP, "tvloop:screen");
             wl.acquire(5_000);
