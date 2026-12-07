@@ -7,7 +7,6 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Automatic pairing on the local network.
@@ -84,7 +83,7 @@ public final class Discovery {
                 String ip = Store.ip();
                 if (ip != null && !store.isFollower()) {
                     String msg = TAG + "|" + ip + "|" + store.all().size() + "|" + store.role();
-                    byte[] b = msg.getBytes(StandardCharsets.UTF_8);
+                    byte[] b = msg.getBytes(java.nio.charset.Charset.forName("UTF-8"));
                     try (DatagramSocket ds = new DatagramSocket()) {
                         ds.setBroadcast(true);
                         ds.send(new DatagramPacket(b, b.length, InetAddress.getByName("255.255.255.255"), PORT));
@@ -108,7 +107,7 @@ public final class Discovery {
                 while (running) {
                     DatagramPacket p = new DatagramPacket(buf, buf.length);
                     ds.receive(p);
-                    handle(new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8),
+                    handle(new String(p.getData(), 0, p.getLength(), java.nio.charset.Charset.forName("UTF-8")),
                             p.getAddress().getHostAddress());
                 }
             } catch (Throwable e) {

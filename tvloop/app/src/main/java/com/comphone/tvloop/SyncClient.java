@@ -132,7 +132,7 @@ public final class SyncClient {
             java.util.Collections.sort(missing, (a, b) -> {
                 boolean ca = now.equals(a.optString("name")), cb = now.equals(b.optString("name"));
                 if (ca != cb) return ca ? -1 : 1;
-                return Long.compare(a.optLong("size"), b.optLong("size"));
+                long x = a.optLong("size"), y = b.optLong("size"); return x < y ? -1 : (x == y ? 0 : 1);
             });
             startDownloads(missing, order.size());
         } else if (!downloading) {

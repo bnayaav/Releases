@@ -18,7 +18,6 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -177,7 +176,7 @@ public final class WebServer {
         }
         if (!"POST".equals(m)) { sendText(out, 404, "not found"); return; }
 
-        String body = new String(readBody(in, Math.min(len, 1_000_000)), StandardCharsets.UTF_8);
+        String body = new String(readBody(in, Math.min(len, 1_000_000)), java.nio.charset.Charset.forName("UTF-8"));
         String name = q.get("name");
         switch (path) {
             case "/api/delete":
@@ -519,7 +518,7 @@ public final class WebServer {
                 + "Cache-Control: no-store\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
                 + "Connection: close\r\n\r\n";
-        out.write(h.getBytes(StandardCharsets.UTF_8));
+        out.write(h.getBytes(java.nio.charset.Charset.forName("UTF-8")));
     }
 
     private static void sendBytes(OutputStream out, int code, String type, byte[] b) throws IOException {
@@ -529,11 +528,11 @@ public final class WebServer {
     }
 
     private static void sendText(OutputStream out, int code, String t) throws IOException {
-        sendBytes(out, code, "text/plain; charset=utf-8", t.getBytes(StandardCharsets.UTF_8));
+        sendBytes(out, code, "text/plain; charset=utf-8", t.getBytes(java.nio.charset.Charset.forName("UTF-8")));
     }
 
     private static void sendJson(OutputStream out, JSONObject o) throws IOException {
-        sendBytes(out, 200, "application/json; charset=utf-8", o.toString().getBytes(StandardCharsets.UTF_8));
+        sendBytes(out, 200, "application/json; charset=utf-8", o.toString().getBytes(java.nio.charset.Charset.forName("UTF-8")));
     }
 
     private static void sendFile(OutputStream out, File f, String type) throws IOException {
