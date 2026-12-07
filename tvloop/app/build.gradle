@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId 'com.comphone.tvloop'
-        minSdk 22
+        minSdk 16
         targetSdk 34
         versionCode = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
         versionName = '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
