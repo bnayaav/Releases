@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ComPhone לופ</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-family:"Segoe UI",Arial,sans-serif}
+  video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  body.fill video{object-fit:fill}
+  #center{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;
+    color:#fff;font-size:34px;font-weight:700;line-height:1.5;padding:60px;white-space:pre-line}
+  #info{position:absolute;left:40px;bottom:40px;color:#fff;font-size:18px;background:rgba(0,0,0,.67);
+    border-radius:24px;padding:14px 28px;direction:ltr}
+  #toast{position:absolute;top:40px;left:50%;transform:translateX(-50%);color:#fff;font-size:20px;
+    background:rgba(0,0,0,.75);border-radius:16px;padding:12px 24px;display:none}
+  #work{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<video id="a" playsinline preload="auto"></video>
+<video id="work" muted preload="auto"></video>
+<div id="center"></div>
+<div id="info"></div>
+<div id="toast"></div>
+<script>
+const v=document.getElementById('a'), work=document.getElementById('work');
+const center=document.getElementById('center'), info=document.getElementById('info'), toastEl=document.getElementById('toast');
+let list=[], idx=-1, cur=null, seq=-1, prepared=false, fails=0, dirTag='', S={};
+let F=null, lead=150, haveAvg=false, diffAvg=0, seekCheck=false, seekAt=0, lastSeek=0;
+let stuckSince=0, thumbBusy=false, infoTimer=null, toastTimer=null;
+
+function url(n){return '/v?name='+encodeURIComponent(n)+'&d='+dirTag}
+function showInfo(ms){info.textContent='ComPhone לופ  ·  פנל ניהול: '+(S.url||'');info.style.display='block';
+  clearTimeout(infoTimer);infoTimer=setTimeout(()=>info.style.display='none',ms)}
+function toast(t,ms){toastEl.textContent=t;toastEl.style.display='block';clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toastEl.style.display='none',ms||2500)}
+function setCenter(t){center.textContent=t||'';center.style.display=t?'flex':'none'}
+
+function playIndex(i){
+  if(!list.length){reload();return}
+  idx=((i%list.length)+list.length)%list.length;
+  const n=list[idx];
+  cur=n;prepared=false;haveAvg=false;seekCheck=false;stuckSince=0;
+  v.loop=list.length===1;
+  v.playbackRate=1;
+  v.src=url(n);
+  v.play().catch(()=>{});
+}
+function playByName(n){const i=list.indexOf(n);if(i>=0){setCenter('');playIndex(i)}}
+function next(){if(!list.length){reload();return}playIndex(idx+1)}
+function prev(){if(list.length)playIndex(idx-1)}
+
+function reload(){
+  if(!list.length){
+    v.removeAttribute('src');v.load();cur=null;idx=-1;
+    setCenter(S.follower?'מסך משני\nמעתיק סרטונים מהמסך הראשי '+(S.master||'')+'…'
+      :'אין סרטונים להצגה\n\nכנסו מהטלפון לכתובת:\n'+(S.url||'')+'\n\nאו חברו את המחשב לאותה רשת של מסך ראשי – הוא יתחבר אליו לבד');
+    return;
+  }
+  setCenter('');
+  const keep=cur==null?-1:list.indexOf(cur);
+  if(keep>=0&&!v.paused&&prepared){idx=keep;v.loop=list.length===1}
+  else playIndex(keep>=0?keep:0);
+}
+
+function applySettings(){
+  v.muted=!!S.mute;v.volume=1;
+  document.body.classList.toggle('fill',S.fit==='fill');
+}
+
+v.addEventListener('loadedmetadata',()=>{
+  prepared=true;fails=0;applySettings();
+  if(S.follower&&F&&F.name===cur){
+    let t=target()+lead;const d=v.duration*1000;
+    if(d>0)t=t%d;
+    if(t>200){v.currentTime=t/1000;lastSeek=seekAt=performance.now();seekCheck=true;haveAvg=false}
+  }
+  v.play().catch(()=>{});
+});
+v.addEventListener('ended',()=>{if(!v.loop)next()});
+v.addEventListener('error',()=>{
+  if(!v.getAttribute('src'))return;
+  fails++;
+  if(fails>=Math.max(1,list.length)){
+    fails=0;setCenter('לא ניתן לנגן את הסרטונים\nנסה להעלות קובץ MP4 (H.264)\n\n'+(S.url||''));
+    setTimeout(()=>{setCenter('');next()},15000);
+  }else setTimeout(next,500);
+});
+
+// ---------------------------------------------------------------- follow the main screen (sync)
+function target(){return F.target+(performance.now()-F.at)}
+function follow(){
+  if(!F)return;
+  if(F.name!==cur){haveAvg=false;seekCheck=false;playByName(F.name);return}
+  if(!prepared||v.paused)return;
+  const now=performance.now(), dur=v.duration*1000;
+  let t=target(), diff=v.currentTime*1000-t;
+  if(dur>0){while(diff>dur/2)diff-=dur;while(diff<-dur/2)diff+=dur;t=((t%dur)+dur)%dur}
+  if(seekCheck){
+    if(now-seekAt<900)return;
+    seekCheck=false;lead=Math.max(0,Math.min(1500,lead-diff*0.7));haveAvg=false;
+  }
+  diffAvg=haveAvg?diffAvg*0.6+diff*0.4:diff;haveAvg=true;
+  const d=diffAvg;
+  if(Math.abs(d)>700&&now-lastSeek>1500){
+    lastSeek=seekAt=now;seekCheck=true;v.playbackRate=1;
+    let to=t+lead;if(dur>0)to=Math.min(Math.max(0,to),dur-50);
+    v.currentTime=to/1000;return;
+  }
+  const r=Math.abs(d)<12?1:Math.max(0.9,Math.min(1.1,1-d/1500));
+  if(Math.abs(r-v.playbackRate)>0.004)v.playbackRate=r;
+}
+
+// ---------------------------------------------------------------- thumbnails and durations for the panel
+function makeThumb(n){
+  if(thumbBusy)return;thumbBusy=true;
+  let done=false;
+  const finish=(blob,dur)=>{if(done)return;done=true;
+    fetch('/api/putthumb?name='+encodeURIComponent(n)+'&dur='+Math.round(dur||0),{method:'POST',body:blob||new Blob([])})
+      .catch(()=>{}).finally(()=>{work.removeAttribute('src');work.load();thumbBusy=false})};
+  const to=setTimeout(()=>finish(null,0),20000);
+  work.onloadedmetadata=()=>{work.currentTime=Math.min(work.duration/3,3)};
+  work.onseeked=()=>{
+    clearTimeout(to);
+    try{const w=320,h=Math.max(1,Math.round(work.videoHeight*w/Math.max(1,work.videoWidth)));
+      const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(work,0,0,w,h);
+      c.toBlob(b=>finish(b,work.duration*1000),'image/jpeg',0.8);
+    }catch(e){finish(null,work.duration*1000)}
+  };
+  work.onerror=()=>{clearTimeout(to);finish(null,0)};
+  work.src=url(n);
+}
+
+// ---------------------------------------------------------------- poll the local player service
+async function poll(){
+  try{
+    const q='?cur='+encodeURIComponent(cur||'')+'&pos='+Math.round((v.currentTime||0)*1000)
+      +'&playing='+(prepared&&!v.paused?1:0)+'&dur='+Math.round((v.duration||0)*1000);
+    const r=await fetch('/api/pstate'+q,{cache:'no-store'});
+    const s=await r.json();
+    const firstPoll=seq<0, dirChanged=s.dir!==dirTag;
+    S=s;dirTag=s.dir;
+    const listChanged=JSON.stringify(s.list)!==JSON.stringify(list);
+    list=s.list;
+    applySettings();
+    if(firstPoll){seq=s.seq;showInfo(20000);reload()}
+    else if(s.seq!==seq){
+      seq=s.seq;const c=s.cmd||{};
+      if(c.type==='play')playByName(c.name);
+      else if(c.type==='next')next();
+      else if(c.type==='restart'){location.reload();return}
+      else reload();
+    }else if(listChanged||dirChanged){if(dirChanged)cur=null;reload()}
+    F=s.follow?{name:s.follow.name,target:s.follow.target,at:performance.now()}:null;
+    if(F)follow();else if(v.playbackRate!==1)v.playbackRate=1;
+    if(s.needThumb)makeThumb(s.needThumb);
+    // self-heal: something should play but nothing does
+    if(list.length&&(v.paused||!v.getAttribute('src'))&&center.style.display!=='flex'){
+      if(!stuckSince)stuckSince=performance.now();
+      else if(performance.now()-stuckSince>6000){stuckSince=0;playIndex(Math.max(idx,0))}
+    }else stuckSince=0;
+  }catch(e){}
+  setTimeout(poll,200);
+}
+
+// ---------------------------------------------------------------- keys
+let backCount=0, lastBack=0;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    const now=Date.now();backCount=now-lastBack<2500?backCount+1:1;lastBack=now;
+    if(backCount>=3){toast('יציאה ל-10 דקות. אחר כך הנגן יחזור לבד',3000);fetch('/api/exit',{method:'POST'})}
+    else toast('לחץ Esc עוד '+(3-backCount)+' פעמים ליציאה');
+    e.preventDefault();
+  }else if(e.key==='ArrowRight'||e.key==='MediaTrackNext'){next()}
+  else if(e.key==='ArrowLeft'||e.key==='MediaTrackPrevious'){prev()}
+  else if(['Enter',' ','ArrowUp','ArrowDown'].includes(e.key)){showInfo(10000)}
+});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+poll();
+</script>
+</body>
+</html>

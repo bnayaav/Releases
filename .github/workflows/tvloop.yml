@@ -46,8 +46,27 @@ jobs:
           name: exe
           path: tvloop/manager/dist/ComPhoneTVLoop-Manager.exe
 
+  player:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build Windows player
+        working-directory: tvloop/winplayer
+        run: |
+          pip install pyinstaller pywebview
+          Set-Content -Path build.txt -Value $env:GITHUB_RUN_NUMBER
+          Copy-Item ../app/src/main/assets/panel.html panel.html
+          pyinstaller --onefile --noconsole --name ComPhoneTVLoop-Player --add-data "play.html;." --add-data "panel.html;." --add-data "build.txt;." player.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player
+          path: tvloop/winplayer/dist/ComPhoneTVLoop-Player.exe
+
   release:
-    needs: [apk, exe]
+    needs: [apk, exe, player]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -57,9 +76,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create tvloop-${{ github.run_number }} ComPhoneTVLoop.apk ComPhoneTVLoop-Manager.exe \
+          gh release create tvloop-${{ github.run_number }} ComPhoneTVLoop.apk ComPhoneTVLoop-Manager.exe ComPhoneTVLoop-Player.exe \
             --repo ${{ github.repository }} \
             --title "ComPhone TV Loop (build ${{ github.run_number }})" \
-            --notes "נגן לופ למסכים + תוכנת ניהול למחשב" \
+            --notes "נגן לופ למסכים + נגן למחשב Windows + תוכנת ניהול למחשב" \
             --target ${{ github.sha }} \
             --latest
